@@ -18,7 +18,7 @@ public final class InputReader {
     public String readLine(String promptKey) {
         System.out.print(I18n.get(promptKey));
         if (!scanner.hasNextLine()) {
-            return "";
+            throw new EndOfInputException();
         }
         String line = scanner.nextLine();
         // 兼容从文件/管道重定向时出现的 UTF-8 BOM

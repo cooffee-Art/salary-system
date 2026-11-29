@@ -5,9 +5,9 @@
 > 技术栈：Java SE + JDBC + MySQL
 > **不使用 Spring Boot、Vue、浏览器或任何 Web 容器。**
 >
-> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n and login stub are ready; employee/salary/DB modules are still in progress.
+> **Branch status:** `feature/console-refactor-employee` — console skeleton, bilingual i18n, employee/department JDBC menus and validation are ready on the employee branch; JDBC authentication and final database integration are in progress.
 >
-> **分支状态：** 控制台骨架、双语语言包、登录占位已完成；员工、薪资、数据库模块由 Ming / Leo / Lucas 继续实现。
+> **分支状态：** 本员工分支已实现员工/部门 JDBC 菜单、双语校验和测试；控制台骨架与内存登录沿用组长代码，真实登录及最终表结构由 Lucas 对接，薪资由 Leo 对接。
 
 ---
 
@@ -97,7 +97,7 @@ salary-system/
 └── README.md
 ```
 
-> `src/.../Main.java` 控制台骨架已提交；`sql/init.sql` 由 Lucas 提供，员工/薪资模块由 Ming / Leo 继续实现。
+> 员工模块及运行/测试命令见 [docs/console-employee.md](docs/console-employee.md)。员工/部门基线 SQL 为 `sql/employee-module.sql`；最终 `sql/init.sql` 及真实登录由 Lucas 提供，薪资模块由 Leo 对接。
 
 ---
 
@@ -160,32 +160,18 @@ salary_db
 
 ## 6. 配置数据库连接
 
-打开：
+配置入口为 `src/com/salary/console/config/DatabaseConfig.java`，不需要把密码写入源码。
 
-```text
-src/com/salary/console/config/DatabaseConfig.java
+复制 `database.properties.example` 为被忽略的 `database-local.properties`，填写连接信息，再运行：
+
+```powershell
+.\scripts\run-console.ps1 -DatabaseProperties database-local.properties
 ```
 
-修改以下常量：
-
-```java
-public final class DatabaseConfig {
-    public static final String URL =
-            "jdbc:mysql://localhost:3306/salary_db"
-            + "?useUnicode=true&characterEncoding=UTF-8"
-            + "&serverTimezone=Asia/Shanghai"
-            + "&useSSL=false&allowPublicKeyRetrieval=true";
-
-    public static final String USER = "root";
-    public static final String PASSWORD = "your_mysql_password";
-}
-```
-
-说明：
-
-- 数据库名默认 `salary_db`，与 `sql/init.sql` 一致。
-- 如果 MySQL 端口不是 `3306`，修改 URL。
-- 不要把真实密码提交到公开仓库。
+也可以使用环境变量 `DB_URL`、`DB_USER`、`DB_PASSWORD`；环境变量优先。
+不提供配置时默认 localhost:3306/salary_db、root、空密码。
+员工开发阶段可新建独立控制台库并运行 `sql/employee-module.sql`；这个脚本不负责迁移旧版员工表。
+配置、建表、校验规则与交接说明详见 [员工模块文档](docs/console-employee.md)。
 
 ---
 
@@ -404,7 +390,7 @@ I18n.setLocale(Locale.ENGLISH);
 
 ### 12.1 `Access denied for user 'root'@'localhost'`
 
-检查 `DatabaseConfig.PASSWORD` 是否与 MySQL 密码一致。
+检查本机配置文件或 `DB_PASSWORD` 环境变量是否与 MySQL 密码一致。
 
 ### 12.2 `Unknown database 'salary_db'`
 
@@ -453,17 +439,17 @@ com.salary.console.Main
 ```text
 main
 └── feature/console-refactor          # 长期集成分支
-    ├── feature/console-refactor/architecture   # Charles：架构 + 双语
-    ├── feature/console-refactor/employee       # Ming：员工 + 验证
-    ├── feature/console-refactor/salary         # Leo：薪资 + 报表
-    └── feature/console-refactor/db-auth        # Lucas：数据库 + 登录 + 测试
+    ├── feature/console-refactor-architecture   # Charles：架构 + 双语
+    ├── feature/console-refactor-employee       # Ming：员工 + 验证
+    ├── feature/console-refactor-salary         # Leo：薪资 + 报表
+    └── feature/console-refactor-db-auth        # Lucas：数据库 + 登录 + 测试
 ```
 
 | 分支 | 用途 | 合并目标 |
 | --- | --- | --- |
 | `main` | 稳定可演示版本 | 只接受验收通过的合并 |
 | `feature/console-refactor` | 控制台重构集成 | 验收后合并到 `main` |
-| `feature/console-refactor/*` | 个人短期分支 | PR 到 `feature/console-refactor` |
+| `feature/console-refactor-*` | 个人短期分支 | PR 到 `feature/console-refactor` |
 | `hotfix/*` | 紧急修复 | `main` + `feature/console-refactor` |
 | `docs/*` | 文档修改 | 对应分支 |
 
@@ -484,12 +470,12 @@ git switch feature/console-refactor
 git pull origin feature/console-refactor
 
 # 创建自己的短期分支
-git switch -c feature/console-refactor/employee
+git switch -c feature/console-refactor-employee
 
 # 开发、编译、自测
 git add .
 git commit -m "feat(console-employee): 实现员工新增与数据验证"
-git push -u origin feature/console-refactor/employee
+git push -u origin feature/console-refactor-employee
 ```
 
 然后在 GitHub / Gitee 发起 PR，目标分支选择：
