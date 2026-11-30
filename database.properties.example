@@ -1,0 +1,4 @@
+# Copy to ignored database-local.properties, or set DB_URL / DB_USER / DB_PASSWORD.
+db.url=jdbc:mysql://localhost:3306/salary_db?characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+db.user=root
+db.password=replace_with_your_local_password

@@ -35,6 +35,9 @@ dist/
 !.env.example
 *.log
 logs/
+.local/
+application-local.yaml
+database-local.properties
 
 # ---------- 操作系统 ----------
 .DS_Store

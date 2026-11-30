@@ -7,6 +7,7 @@ import com.salary.console.service.AuthService;
 import com.salary.console.ui.InputReader;
 import com.salary.console.ui.Menu;
 import com.salary.console.ui.MenuItem;
+import com.salary.console.ui.EmployeeMenu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,11 +24,17 @@ public final class ConsoleApplication {
 
     private final InputReader input;
     private final AuthService authService;
+    private final EmployeeMenu employeeMenu;
     private boolean running = true;
 
     public ConsoleApplication(InputReader input, AuthService authService) {
+        this(input, authService, null);
+    }
+
+    public ConsoleApplication(InputReader input, AuthService authService, EmployeeMenu employeeMenu) {
         this.input = input;
         this.authService = authService;
+        this.employeeMenu = employeeMenu;
     }
 
     public void run() {
@@ -108,7 +115,10 @@ public final class ConsoleApplication {
 
             if (session.role() == Role.ADMIN) {
                 items.add(new MenuItem("employee", "menu.employee",
-                        () -> notImplemented("module.employee")));
+                        () -> {
+                            if (employeeMenu == null) notImplemented("module.employee");
+                            else employeeMenu.run(session);
+                        }));
                 items.add(new MenuItem("salary", "menu.salary",
                         () -> notImplemented("module.salary")));
                 items.add(new MenuItem("report", "menu.report",
