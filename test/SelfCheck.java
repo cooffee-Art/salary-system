@@ -1,3 +1,4 @@
+import com.salary.console.config.DatabaseConfig;
 import com.salary.console.dao.UserDao;
 import com.salary.console.db.DatabaseManager;
 import com.salary.console.i18n.I18n;
@@ -28,12 +29,14 @@ public final class SelfCheck {
 
     private static final AtomicInteger PASSED = new AtomicInteger();
     private static final AtomicInteger FAILED = new AtomicInteger();
+    private static DatabaseManager DATABASE;
 
     private SelfCheck() {
     }
 
     public static void main(String[] args) throws Exception {
         System.out.println("==== 控制台版白盒自检 ====");
+        DATABASE = new DatabaseManager(DatabaseConfig.load());
 
         checkPasswordHasher();
         checkPermissionMatrix();
@@ -112,14 +115,14 @@ public final class SelfCheck {
 
     private static void checkAuthAgainstDatabase() throws Exception {
         System.out.println("[4] JDBC 登录（sys_user）");
-        boolean available = DatabaseManager.isAvailable();
+        boolean available = DATABASE.isAvailable();
         assertTrue("数据库可连接", available);
         if (!available) {
-            System.out.println("     原因：" + DatabaseManager.unavailableReason());
+            System.out.println("     原因：" + DATABASE.unavailableReason());
             return;
         }
 
-        JdbcAuthService auth = new JdbcAuthService();
+        JdbcAuthService auth = new JdbcAuthService(DATABASE);
 
         Optional<Session> admin = auth.login("admin", "Admin@123");
         assertTrue("admin/Admin@123 登录成功", admin.isPresent());
@@ -136,7 +139,7 @@ public final class SelfCheck {
         assertTrue("空密码登录失败", auth.login("admin", "").isEmpty());
 
         // 停用账号不应能登录：临时插入一个 status=0 的账号后清理
-        try (Connection connection = DatabaseManager.getConnection()) {
+        try (Connection connection = DATABASE.getConnection()) {
             insertDisabledUser(connection);
             try {
                 assertTrue("status=0 的账号不能登录",
@@ -149,11 +152,11 @@ public final class SelfCheck {
 
     private static void checkSqlInjectionSafe() throws Exception {
         System.out.println("[5] SQL 注入防护");
-        if (!DatabaseManager.isAvailable()) {
+        if (!DATABASE.isAvailable()) {
             System.out.println("     跳过：数据库不可用");
             return;
         }
-        JdbcAuthService auth = new JdbcAuthService();
+        JdbcAuthService auth = new JdbcAuthService(DATABASE);
         assertTrue("用户名 ' OR 1=1 -- 不能登录",
                 auth.login("' OR 1=1 --", "anything").isEmpty());
         assertTrue("用户名 admin' -- 不能登录",
@@ -162,16 +165,16 @@ public final class SelfCheck {
 
     private static void checkUniqueUsername() throws Exception {
         System.out.println("[6] 用户名唯一键 uk_username");
-        if (!DatabaseManager.isAvailable()) {
+        if (!DATABASE.isAvailable()) {
             System.out.println("     跳过：数据库不可用");
             return;
         }
 
-        UserDao dao = new UserDao();
+        UserDao dao = new UserDao(DATABASE);
         assertTrue("admin 在库中存在", dao.countByUsername("admin") == 1);
 
         boolean rejected;
-        try (Connection connection = DatabaseManager.getConnection()) {
+        try (Connection connection = DATABASE.getConnection()) {
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO sys_user (username, password_hash, role, status) VALUES (?, ?, 'EMPLOYEE', 1)")) {
                 statement.setString(1, "admin");

@@ -32,6 +32,15 @@ public final class EmployeeJdbcTestMain {
             if (!connection.getCatalog().startsWith("salary_console_test_"))
                 throw new IllegalStateException("Use a dedicated salary_console_test_* database");
         }
+
+        // 集成测试要求从空业务数据开始，不能依赖 init.sql 的演示数据。
+        try (Connection connection = database.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("DELETE FROM sys_salary");
+            statement.execute("DELETE FROM sys_user");
+            statement.execute("DELETE FROM sys_employee");
+            statement.execute("DELETE FROM sys_department");
+        }
+
         EmployeeService employees = new EmployeeService(database);
         DepartmentService departments = new DepartmentService(database);
         int development = departments.create(ADMIN, " Development ");

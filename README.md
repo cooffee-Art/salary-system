@@ -97,7 +97,7 @@ salary-system/
 └── README.md
 ```
 
-> 员工模块及运行/测试命令见 [docs/console-employee.md](docs/console-employee.md)。员工/部门基线 SQL 为 `sql/employee-module.sql`；最终 `sql/init.sql` 及真实登录由 Lucas 提供，薪资模块由 Leo 对接。
+> 员工/部门模块、登录权限与薪资计算已接入；`sql/init.sql` 是唯一的数据库初始化脚本。
 
 ---
 
@@ -168,9 +168,9 @@ salary_db
 .\scripts\run-console.ps1 -DatabaseProperties database-local.properties
 ```
 
-也可以使用环境变量 `DB_URL`、`DB_USER`、`DB_PASSWORD`；环境变量优先。
+也可以使用环境变量 `SALARY_DB_URL`、`SALARY_DB_USER`、`SALARY_DB_PASSWORD`（兼容 `DB_URL` / `DB_USER` / `DB_PASSWORD`）；环境变量优先。
 不提供配置时默认 localhost:3306/salary_db、root、空密码。
-员工开发阶段可新建独立控制台库并运行 `sql/employee-module.sql`；这个脚本不负责迁移旧版员工表。
+完整的表结构、约束和测试数据统一由 `sql/init.sql` 提供；员工/部门模块、登录权限和薪资计算均已接入。
 配置、建表、校验规则与交接说明详见 [员工模块文档](docs/console-employee.md)。
 
 ---
@@ -390,7 +390,7 @@ I18n.setLocale(Locale.ENGLISH);
 
 ### 12.1 `Access denied for user 'root'@'localhost'`
 
-检查本机配置文件或 `DB_PASSWORD` 环境变量是否与 MySQL 密码一致。
+检查本机配置文件或 `SALARY_DB_PASSWORD`（兼容 `DB_PASSWORD`）环境变量是否与 MySQL 密码一致。
 
 ### 12.2 `Unknown database 'salary_db'`
 

@@ -38,10 +38,11 @@ public final class Main {
         } catch (EndOfInputException exception) {
             System.out.println(I18n.get("common.goodbye"));
         } catch (IllegalStateException exception) {
-            if (!"db.configError".equals(exception.getMessage())) {
-                throw exception;
+            if ("db.configError".equals(exception.getMessage())) {
+                System.out.println(I18n.get("db.configError"));
+            } else {
+                System.out.println(I18n.get("db.connectionError"));
             }
-            System.out.println(I18n.get("db.configError"));
         }
     }
 }

@@ -10,6 +10,7 @@ import com.salary.console.ui.EmployeeMenu;
 import com.salary.console.ui.InputReader;
 import com.salary.console.ui.Menu;
 import com.salary.console.ui.MenuItem;
+import com.salary.console.ui.SalaryMenu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -123,8 +124,11 @@ public final class ConsoleApplication {
                         employeeMenu.run(session);
                     }
                 }));
-                items.add(new MenuItem("salary", "menu.salary",
-                        () -> guarded(session, Permission.MANAGE_SALARY, "module.salary")));
+                items.add(new MenuItem("salary", "menu.salary", () -> {
+                    if (PermissionGuard.require(session, Permission.MANAGE_SALARY)) {
+                        new SalaryMenu(input).run();
+                    }
+                }));
                 items.add(new MenuItem("report", "menu.report",
                         () -> guarded(session, Permission.VIEW_REPORT, "module.report")));
             } else {

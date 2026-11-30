@@ -33,7 +33,7 @@
 
 1. 使用 JDK 17+，推荐 21，确保 JAVA_HOME 正确。
 2. 按 lib/README.md 下载 MySQL Connector/J 8.4.0 到 lib/，驱动 JAR 已忽略。
-3. 在 MySQL 创建专用控制台库，选中该库运行 sql/employee-module.sql。它只提供员工/部门基线，不删除已有表或数据，也不会自动迁移旧版员工表；旧版缺少 email 列且允许部分必填字段为空，应使用新库或由 Lucas 提供正式迁移。
+3. 在 MySQL 中执行 `sql/init.sql`，它会创建四张表、外键、索引和演示数据；不要对正式库执行。
 4. 将 database.properties.example 复制为被忽略的 database-local.properties，填写 URL、账号、密码。
 5. 在项目根目录运行：
 
@@ -41,7 +41,7 @@
 .\scripts\run-console.ps1 -DatabaseProperties database-local.properties
 ```
 
-也可以设置 DB_URL、DB_USER、DB_PASSWORD 后运行脚本；环境变量优先于配置文件。
+也可以设置 SALARY_DB_URL、SALARY_DB_USER、SALARY_DB_PASSWORD（兼容 DB_URL / DB_USER / DB_PASSWORD）；环境变量优先于配置文件。
 默认值为 localhost:3306/salary_db、root、空密码，不把本机密码写入 Java 代码。
 
 本机已准备 .local/console-db.properties，指向独立 3307 实例的 salary_console_db。启动命令：
@@ -54,7 +54,7 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 本机也可执行 `.\.local\start-console.ps1`，它会检查/启动独立 MySQL，使用 JDK 21 编译后进入控制台。
 
 第一次进入员工管理后，先在部门子菜单新增部门，再新增员工。重启电脑需先启动本机独立 MySQL 实例。
-登录沿用组长的内存占位实现；真实 JDBC 登录和普通员工“我的信息”关联由 Lucas 对接，不把此占位实现视为登录模块完成。
+登录已接入 `JdbcAuthService` 与 `sys_user`；数据库不可用时自动退回内存演示账号。
 
 ## 测试与结果
 
@@ -73,7 +73,7 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 .\scripts\test-console.ps1
 ```
 
-JDBC 回归必须创建一个全新的专用库，名称以 salary_console_test_ 开头，先导入 sql/employee-module.sql 和 tests/fixtures/salary.sql，再创建本机测试连接文件并执行：
+JDBC 回归必须创建一个全新的专用库，名称以 salary_console_test_ 开头，先导入 `sql/init.sql`，再创建本机测试连接文件并执行：
 
 ```powershell
 .\scripts\test-console.ps1 -DatabaseProperties .local/console-test.properties

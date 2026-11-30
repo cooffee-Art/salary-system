@@ -91,8 +91,11 @@ public final class EmployeeMenu {
     }
 
     private void showEmployee(Employee employee) {
-        String gender = employee.gender() == null ? "-" : I18n.get(
-                employee.gender().equals("M") ? "employee.male" : "employee.female");
+        String gender = switch (employee.gender() == null ? "" : employee.gender()) {
+            case "M", "男" -> I18n.get("employee.male");
+            case "F", "女" -> I18n.get("employee.female");
+            default -> "-";
+        };
         System.out.printf("%d | %s | %s | %s | %s | %s | %s | %s | %s%n",
                 employee.id(), employee.empNo(), employee.name(), gender, employee.email(), employee.phone(),
                 employee.deptName() == null ? "-" : employee.deptName(),
