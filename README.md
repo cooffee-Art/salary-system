@@ -5,9 +5,9 @@
 > 技术栈：Java SE + JDBC + MySQL
 > **不使用 Spring Boot、Vue、浏览器或任何 Web 容器。**
 >
-> **Branch status:** `feature/console-refactor-employee` — console skeleton, bilingual i18n, employee/department JDBC menus and validation are ready on the employee branch; JDBC authentication and final database integration are in progress.
+> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n, JDBC authentication, employee/department CRUD and salary calculation are integrated. Department report and salary persistence are the remaining team tasks.
 >
-> **分支状态：** 本员工分支已实现员工/部门 JDBC 菜单、双语校验和测试；控制台骨架与内存登录沿用组长代码，真实登录及最终表结构由 Lucas 对接，薪资由 Leo 对接。
+> **分支状态：** 控制台骨架、双语、JDBC 登录、员工/部门 CRUD、薪资计算已整合；部门报表和薪资入库仍待完成。
 
 ---
 
