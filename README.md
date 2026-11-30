@@ -5,9 +5,9 @@
 > 技术栈：Java SE + JDBC + MySQL
 > **不使用 Spring Boot、Vue、浏览器或任何 Web 容器。**
 >
-> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n, JDBC authentication, employee/department CRUD and salary calculation are integrated. Department report and salary persistence are the remaining team tasks.
+> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n, JDBC authentication, employee/department CRUD and salary calculation are integrated. Department report, salary persistence and employee self-service are the remaining team tasks.
 >
-> **分支状态：** 控制台骨架、双语、JDBC 登录、员工/部门 CRUD、薪资计算已整合；部门报表和薪资入库仍待完成。
+> **分支状态：** 控制台骨架、双语、JDBC 登录、员工/部门 CRUD、薪资计算已整合；部门报表、薪资入库和员工自助查询仍待完成。
 
 ---
 
@@ -18,10 +18,14 @@
 - 管理员 / 普通员工登录与角色权限
 - 员工信息管理（新增、查询、修改、删除）
 - 部门管理
-- 薪资计算、工资条打印、月度报表
+- 薪资计算与工资条打印
 - 中英文双语切换
 - 严格的数据验证（邮箱、手机号、密码、金额等）
 - MySQL 数据持久化（原生 JDBC）
+
+当前已完整接通：语言选择 → JDBC 登录 → 员工/部门管理 → 薪资计算/工资条。
+
+部门报表、薪资入库、普通员工“我的信息/我的薪资”仍在开发中。
 
 程序通过终端菜单交互，不依赖图形界面或浏览器。
 
@@ -70,34 +74,42 @@ mysql --version
 
 ```text
 salary-system/
-├── src/
-│   └── com/salary/console/
-│       ├── Main.java                 # 程序入口
-│       ├── config/
-│       │   └── DatabaseConfig.java   # JDBC URL / 用户名 / 密码
-│       ├── db/
-│       │   └── DatabaseManager.java  # 连接管理
-│       ├── i18n/
-│       │   └── I18n.java             # ResourceBundle 封装
-│       ├── model/                    # User / Employee / Salary 等
-│       ├── dao/                      # JDBC DAO
-│       ├── service/                  # 业务逻辑
-│       ├── validation/
-│       │   └── Validator.java        # 邮箱、手机号、密码校验
-│       └── ui/
-│           └── ConsoleMenu.java      # 主菜单与输入循环
+├── src/com/salary/console/
+│   ├── Main.java                     # 程序入口
+│   ├── ConsoleApplication.java       # 语言选择/登录/主菜单循环
+│   ├── config/
+│   │   └── DatabaseConfig.java       # JDBC 配置（环境变量/配置文件）
+│   ├── db/
+│   │   ├── DatabaseManager.java      # 连接管理与可用性探测
+│   │   └── JdbcOperations.java       # 事务、异常转换
+│   ├── dao/                          # Employee/Department/User JDBC DAO
+│   ├── model/                        # Employee/Department/Session/Role
+│   ├── salary/
+│   │   ├── model/SalaryRecord.java
+│   │   ├── service/SalaryCalculator.java
+│   │   └── util/SalarySlipFormatter.java
+│   ├── security/PasswordHasher.java  # PBKDF2
+│   ├── service/                      # 业务服务、权限、登录工厂
+│   ├── validation/                   # 邮箱/手机号/密码/日期校验
+│   └── ui/                           # Menu、InputReader、员工/薪资菜单
 ├── resources/
 │   ├── messages_zh.properties        # 中文语言包
 │   └── messages_en.properties        # 英文语言包
 ├── sql/
-│   └── init.sql                      # 建库、建表、测试数据
+│   └── init.sql                      # 建库、建表、测试数据（唯一初始化脚本）
+├── scripts/
+│   ├── run-console.ps1               # 编译并启动
+│   └── test-console.ps1              # 白盒/双语/JDBC 回归
+├── tests/                            # 员工/校验 JDBC 测试
+├── test/SelfCheck.java               # 登录/权限/哈希白盒自检
 ├── lib/
-│   └── mysql-connector-j-8.4.0.jar   # JDBC 驱动
+│   └── mysql-connector-j-8.4.0.jar   # JDBC 驱动（本地放入，不提交）
 ├── out/                              # 编译输出（git 忽略）
 └── README.md
 ```
 
-> 员工/部门模块、登录权限与薪资计算已接入；`sql/init.sql` 是唯一的数据库初始化脚本。
+> `sql/init.sql` 是唯一的数据库初始化脚本；员工/部门、JDBC 登录、薪资计算均已接入。
+> 部门报表、薪资入库和员工自助查询仍在开发中。
 
 ---
 
@@ -235,6 +247,63 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
 - `lib/*` 用于加载 MySQL JDBC 驱动。
 
 ---
+
+### 8.1 当前验证结果
+
+#### 无数据库基础测试
+
+```powershell
+.\scripts\test-console.ps1
+```
+
+结果：
+
+```text
+Validator and localization: 443 checks passed.
+```
+
+覆盖：邮箱/手机号/密码正则、边界值、中英文 key 完整性、双语文案可读性。
+
+#### JDBC 集成测试
+
+先准备名称以 `salary_console_test_` 开头的独立测试库，并导入 `sql/init.sql`，然后：
+
+```powershell
+.\scripts\test-console.ps1 -DatabaseProperties .local/console-test.properties
+```
+
+结果：
+
+```text
+Employee/department JDBC: 50 checks passed.
+```
+
+覆盖：部门/员工 CRUD、分页、重复数据、外键、离职保留、SQL 注入、权限拦截。
+
+#### 登录/权限白盒自检
+
+```powershell
+javac -encoding UTF-8 -cp "out" -d test-out test/SelfCheck.java
+java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" `
+  -cp "out;test-out;resources;lib/*" SelfCheck
+```
+
+结果：
+
+```text
+结果：通过 65 项，失败 0 项
+```
+
+#### 初始化数据规模
+
+```text
+部门 6
+员工 13
+用户 4
+薪资 39
+实发金额异常行数 0
+扣款超额行数 0
+```
 
 ## 9. 控制台菜单
 
@@ -438,11 +507,19 @@ com.salary.console.Main
 
 ```text
 main
-└── feature/console-refactor          # 长期集成分支
-    ├── feature/console-refactor-architecture   # Charles：架构 + 双语
-    ├── feature/console-refactor-employee       # Ming：员工 + 验证
-    ├── feature/console-refactor-salary         # Leo：薪资 + 报表
-    └── feature/console-refactor-db-auth        # Lucas：数据库 + 登录 + 测试
+└── feature/console-refactor          # 当前集成版（骨架/双语/登录/员工/薪资计算）
+    ├── feature/console-report        # Leo：部门报表 + 薪资入库
+    ├── feature/console-self-service  # Ming + Lucas：我的信息/我的薪资
+    └── feature/console-hardening     # Charles + Lucas：验收、测试与发布
+```
+
+已合并到 `feature/console-refactor` 的历史分支：
+
+```text
+feature/console-refactor-architecture
+feature/console-refactor-employee
+feature/console-refactor-salary
+feature/console-refactor-db-auth
 ```
 
 | 分支 | 用途 | 合并目标 |
@@ -469,13 +546,13 @@ git push -u origin feature/console-refactor
 git switch feature/console-refactor
 git pull origin feature/console-refactor
 
-# 创建自己的短期分支
-git switch -c feature/console-refactor-employee
+# 创建自己的短期分支（示例：部门报表）
+git switch -c feature/console-report
 
 # 开发、编译、自测
 git add .
-git commit -m "feat(console-employee): 实现员工新增与数据验证"
-git push -u origin feature/console-refactor-employee
+git commit -m "feat(console-report): 实现部门月度薪资报表"
+git push -u origin feature/console-report
 ```
 
 然后在 GitHub / Gitee 发起 PR，目标分支选择：
@@ -551,3 +628,15 @@ docs: 更新 README 与数据库脚本
 - [ ] 薪资计算与工资条正常
 - [ ] 管理员/普通员工权限区分
 - [ ] `README.md` 中的命令可直接运行
+
+---
+
+## 16. 当前迭代待办（2026-12）
+
+| 成员 | 下一步任务 | 验收标准 |
+| --- | --- | --- |
+| **Charles** | 1. 在 `feature/console-refactor` 上完成最终 review。<br>2. 从干净目录按 README 编译、跑 443 / 50 / 65 三组测试。<br>3. 开 PR：`feature/console-refactor` → `main`（验收前不合并）。<br>4. 更新演示脚本与 README。 | 干净环境可启动；测试全绿；PR 评审通过 |
+| **Ming** | 1. 补员工自助“我的信息”菜单（依赖 `Session.empId`）。<br>2. 补员工模块边界测试：超长字段、空部门、离职员工编辑。<br>3. 配合 Lucas 把普通员工账号绑定到 `sys_user.emp_id`。 | 普通员工登录后只能查看自己的信息；管理员不受影响 |
+| **Leo** | 1. 新增 `SalaryDao`，把 `SalaryMenu` 的计算结果写入 `sys_salary`。<br>2. 实现部门月度报表 SQL（按部门 + 月份聚合）。<br>3. 补薪资入库/重复月份/报表测试。 | 薪资可持久化；同员工同月唯一；报表数字与数据库一致 |
+| **Lucas** | 1. 给 `Session` 增加 `empId`，从 `sys_user.emp_id` 读取。<br>2. 补“我的薪资”查询与权限测试。<br>3. 用 `sql/init.sql` 从空库重建，跑完整回归并更新测试报告。 | 登录用户与员工绑定正确；新库可重复初始化；回归通过 |
+| **全组** | 所有 PR 先合到 `feature/console-refactor`，不要直接推 `main`；验收通过后再合并 `main` 并打 `v1.0-console` 标签。 | 分支干净；无 Spring 依赖；README 与实际一致 |
