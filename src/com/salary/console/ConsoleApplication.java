@@ -4,10 +4,12 @@ import com.salary.console.i18n.I18n;
 import com.salary.console.model.Role;
 import com.salary.console.model.Session;
 import com.salary.console.service.AuthService;
+import com.salary.console.service.Permission;
+import com.salary.console.service.PermissionGuard;
+import com.salary.console.ui.EmployeeMenu;
 import com.salary.console.ui.InputReader;
 import com.salary.console.ui.Menu;
 import com.salary.console.ui.MenuItem;
-import com.salary.console.ui.EmployeeMenu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,10 +17,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * 控制台应用主流程：
- * 语言选择 → 登录 → 角色菜单 → 退出登录 / 退出系统。
- *
- * 其他成员只需要替换菜单动作或注入新的 Service，不需要改主循环。
+ * 控制台主流程：语言选择 → 登录 → 角色菜单 → 退出登录 / 退出系统。
  */
 public final class ConsoleApplication {
 
@@ -114,20 +113,25 @@ public final class ConsoleApplication {
             List<MenuItem> items = new ArrayList<>();
 
             if (session.role() == Role.ADMIN) {
-                items.add(new MenuItem("employee", "menu.employee",
-                        () -> {
-                            if (employeeMenu == null) notImplemented("module.employee");
-                            else employeeMenu.run(session);
-                        }));
+                items.add(new MenuItem("employee", "menu.employee", () -> {
+                    if (!PermissionGuard.require(session, Permission.MANAGE_EMPLOYEE)) {
+                        return;
+                    }
+                    if (employeeMenu == null) {
+                        notImplemented("module.employee");
+                    } else {
+                        employeeMenu.run(session);
+                    }
+                }));
                 items.add(new MenuItem("salary", "menu.salary",
-                        () -> notImplemented("module.salary")));
+                        () -> guarded(session, Permission.MANAGE_SALARY, "module.salary")));
                 items.add(new MenuItem("report", "menu.report",
-                        () -> notImplemented("module.report")));
+                        () -> guarded(session, Permission.VIEW_REPORT, "module.report")));
             } else {
                 items.add(new MenuItem("profile", "menu.profile",
-                        () -> notImplemented("module.profile")));
+                        () -> guarded(session, Permission.VIEW_OWN_PROFILE, "module.profile")));
                 items.add(new MenuItem("my-salary", "menu.mySalary",
-                        () -> notImplemented("module.mySalary")));
+                        () -> guarded(session, Permission.VIEW_OWN_SALARY, "module.mySalary")));
             }
 
             items.add(new MenuItem("language", "menu.switchLanguage", () -> {
@@ -154,6 +158,12 @@ public final class ConsoleApplication {
                 }
                 default -> selected.action().run();
             }
+        }
+    }
+
+    private void guarded(Session session, Permission permission, String moduleKey) {
+        if (PermissionGuard.require(session, permission)) {
+            notImplemented(moduleKey);
         }
     }
 

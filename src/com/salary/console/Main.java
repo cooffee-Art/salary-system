@@ -1,14 +1,14 @@
 package com.salary.console;
 
-import com.salary.console.service.impl.InMemoryAuthService;
-import com.salary.console.ui.InputReader;
-import com.salary.console.ui.EmployeeMenu;
-import com.salary.console.ui.EndOfInputException;
 import com.salary.console.config.DatabaseConfig;
 import com.salary.console.db.DatabaseManager;
 import com.salary.console.i18n.I18n;
-import com.salary.console.service.EmployeeService;
+import com.salary.console.service.AuthServiceFactory;
 import com.salary.console.service.DepartmentService;
+import com.salary.console.service.EmployeeService;
+import com.salary.console.ui.EmployeeMenu;
+import com.salary.console.ui.EndOfInputException;
+import com.salary.console.ui.InputReader;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
@@ -16,8 +16,9 @@ import java.util.Scanner;
 /**
  * 纯 Java 控制台入口。
  *
- * 运行：
- *   java -Dfile.encoding=UTF-8 -cp "out;resources;lib/*" com.salary.console.Main
+ * 认证策略：
+ * - MySQL 可用：走 JdbcAuthService 查询 sys_user；
+ * - MySQL 不可用：退回 InMemoryAuthService，保证菜单/双语可以演示。
  */
 public final class Main {
 
@@ -28,12 +29,18 @@ public final class Main {
         try (Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
             InputReader input = new InputReader(scanner);
             DatabaseManager database = new DatabaseManager(DatabaseConfig.load());
-            EmployeeMenu employees = new EmployeeMenu(input, new EmployeeService(database), new DepartmentService(database));
-            new ConsoleApplication(input, new InMemoryAuthService(), employees).run();
+            EmployeeMenu employees = new EmployeeMenu(
+                    input,
+                    new EmployeeService(database),
+                    new DepartmentService(database)
+            );
+            new ConsoleApplication(input, AuthServiceFactory.create(database), employees).run();
         } catch (EndOfInputException exception) {
             System.out.println(I18n.get("common.goodbye"));
         } catch (IllegalStateException exception) {
-            if (!"db.configError".equals(exception.getMessage())) throw exception;
+            if (!"db.configError".equals(exception.getMessage())) {
+                throw exception;
+            }
             System.out.println(I18n.get("db.configError"));
         }
     }
