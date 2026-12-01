@@ -9,11 +9,14 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 薪资记录 DAO（原生 JDBC）。
@@ -153,6 +156,57 @@ public final class SalaryDao {
     public List<SalaryRecord> findByMonth(String month) {
         requireDatabase();
         return jdbc.transaction(connection -> findByMonth(connection, month));
+    }
+
+    // ------------------------------------------------------------------
+    // 部门月度报表
+    // ------------------------------------------------------------------
+
+    /**
+     * 部门月度薪资汇总（按部门 + 月份聚合）。
+     *
+     * <p>返回每行：{@code dept_name, emp_count, total_base, total_bonus,
+     * total_deduction, total_actual}，金额为 {@link BigDecimal}，人数为 {@link Long}。</p>
+     *
+     * <p>SQL 与 README 的报表口径一致：只统计 {@code sys_salary} 中该月记录，
+     * 通过员工关联部门；部门下当月无薪资记录则不会出现。</p>
+     */
+    public List<Map<String, Object>> getDepartmentMonthlyReport(Connection connection, String month)
+            throws SQLException {
+        String sql = "SELECT d.dept_name, "
+                + "COUNT(DISTINCT e.id) AS emp_count, "
+                + "COALESCE(SUM(s.base_pay), 0) AS total_base, "
+                + "COALESCE(SUM(s.bonus), 0) AS total_bonus, "
+                + "COALESCE(SUM(s.deduction), 0) AS total_deduction, "
+                + "COALESCE(SUM(s.actual_pay), 0) AS total_actual "
+                + "FROM sys_salary s "
+                + "JOIN sys_employee e ON e.id = s.emp_id "
+                + "JOIN sys_department d ON d.id = e.dept_id "
+                + "WHERE s.salary_month = ? "
+                + "GROUP BY d.id, d.dept_name "
+                + "ORDER BY d.id";
+        List<Map<String, Object>> rows = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, month);
+            try (ResultSet result = statement.executeQuery()) {
+                ResultSetMetaData meta = result.getMetaData();
+                int columns = meta.getColumnCount();
+                while (result.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    for (int index = 1; index <= columns; index++) {
+                        row.put(meta.getColumnLabel(index), result.getObject(index));
+                    }
+                    rows.add(row);
+                }
+            }
+        }
+        return rows;
+    }
+
+    /** 便捷方法：自行获取连接查询部门月度报表。 */
+    public List<Map<String, Object>> getDepartmentMonthlyReport(String month) {
+        requireDatabase();
+        return jdbc.transaction(connection -> getDepartmentMonthlyReport(connection, month));
     }
 
     // ------------------------------------------------------------------
