@@ -1,6 +1,6 @@
-package com.salary.service;
+package com.salary.console.salary.service;
 
-import com.salary.model.SalaryRecord;
+import com.salary.console.salary.model.SalaryRecord;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

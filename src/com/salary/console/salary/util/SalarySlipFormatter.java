@@ -1,6 +1,7 @@
-package com.salary.util;
+package com.salary.console.salary.util;
 
-import com.salary.model.SalaryRecord;
+import com.salary.console.i18n.I18n;
+import com.salary.console.salary.model.SalaryRecord;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,9 +25,7 @@ public final class SalarySlipFormatter {
     /** 右侧金额列宽度（按显示宽度计） */
     private static final int VALUE_WIDTH = 18;
 
-    /** 标题内容，居中显示 */
-    private static final String TITLE = "工资条 / SALARY SLIP";
-
+    /** 标题和字段名由语言包提供，随 I18n 当前语言切换。 */
     private SalarySlipFormatter() {
         // 工具类，禁止实例化
     }
@@ -48,16 +47,16 @@ public final class SalarySlipFormatter {
         builder.append(titleRow()).append(System.lineSeparator());
         builder.append(border()).append(System.lineSeparator());
 
-        builder.append(row("工号", text(record.getEmpId()))).append(System.lineSeparator());
-        builder.append(row("姓名", text(record.getEmpName()))).append(System.lineSeparator());
+        builder.append(row(I18n.get("salary.slip.empId"), text(record.getEmpId()))).append(System.lineSeparator());
+        builder.append(row(I18n.get("salary.slip.empName"), text(record.getEmpName()))).append(System.lineSeparator());
 
         builder.append(border()).append(System.lineSeparator());
-        builder.append(row("基本工资", money(record.getBaseSalary()))).append(System.lineSeparator());
-        builder.append(row("奖金", money(record.getBonus()))).append(System.lineSeparator());
-        builder.append(row("扣款", money(record.getDeduction()))).append(System.lineSeparator());
+        builder.append(row(I18n.get("salary.slip.base"), money(record.getBaseSalary()))).append(System.lineSeparator());
+        builder.append(row(I18n.get("salary.slip.bonus"), money(record.getBonus()))).append(System.lineSeparator());
+        builder.append(row(I18n.get("salary.slip.deduction"), money(record.getDeduction()))).append(System.lineSeparator());
 
         builder.append(border()).append(System.lineSeparator());
-        builder.append(row("实发工资", money(record.getActualSalary()))).append(System.lineSeparator());
+        builder.append(row(I18n.get("salary.slip.actual"), money(record.getActualSalary()))).append(System.lineSeparator());
         builder.append(border());
 
         return builder.toString();
@@ -69,7 +68,7 @@ public final class SalarySlipFormatter {
 
     private static String titleRow() {
         int innerWidth = LABEL_WIDTH + 3 + VALUE_WIDTH;
-        return String.format("| %s |", center(TITLE, innerWidth));
+        return String.format("| %s |", center(I18n.get("salary.slip.title"), innerWidth));
     }
 
     private static String row(String label, String value) {

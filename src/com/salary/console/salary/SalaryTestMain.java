@@ -1,8 +1,8 @@
-package com.salary;
+package com.salary.console.salary;
 
-import com.salary.model.SalaryRecord;
-import com.salary.service.SalaryCalculator;
-import com.salary.util.SalarySlipFormatter;
+import com.salary.console.salary.model.SalaryRecord;
+import com.salary.console.salary.service.SalaryCalculator;
+import com.salary.console.salary.util.SalarySlipFormatter;
 
 import java.math.BigDecimal;
 
