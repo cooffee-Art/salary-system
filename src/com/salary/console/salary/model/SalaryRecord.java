@@ -30,6 +30,15 @@ public class SalaryRecord {
     /** 实发工资（由计算引擎写入） */
     private BigDecimal actualSalary;
 
+    /** 数据库主键（sys_salary.id），新增前为 0 */
+    private int id;
+
+    /** 员工数据库主键（sys_salary.emp_id），与 empId（工号）区分 */
+    private int employeeId;
+
+    /** 薪资月份，格式 yyyy-MM（sys_salary.salary_month） */
+    private String salaryMonth;
+
     public SalaryRecord() {
     }
 
@@ -81,13 +90,40 @@ public class SalaryRecord {
         this.actualSalary = actualSalary;
     }
 
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
+    }
+
+    public int getEmployeeId() {
+        return employeeId;
+    }
+
+    public void setEmployeeId(int employeeId) {
+        this.employeeId = employeeId;
+    }
+
+    public String getSalaryMonth() {
+        return salaryMonth;
+    }
+
+    public void setSalaryMonth(String salaryMonth) {
+        this.salaryMonth = salaryMonth;
+    }
+
     /**
      * 便于日志和调试输出；金额为 null 时显示 null，不做隐式转换。
      */
     @Override
     public String toString() {
         return "SalaryRecord{"
-                + "empId='" + empId + '\''
+                + "id=" + id
+                + ", employeeId=" + employeeId
+                + ", salaryMonth='" + salaryMonth + '\''
+                + ", empId='" + empId + '\''
                 + ", empName='" + empName + '\''
                 + ", baseSalary=" + baseSalary
                 + ", bonus=" + bonus
