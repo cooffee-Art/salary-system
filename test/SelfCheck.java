@@ -71,8 +71,8 @@ public final class SelfCheck {
 
     private static void checkPermissionMatrix() {
         System.out.println("[2] 角色权限矩阵");
-        Session admin = new Session("admin", Role.ADMIN);
-        Session employee = new Session("employee", Role.EMPLOYEE);
+        Session admin = new Session("admin", Role.ADMIN, null);
+        Session employee = new Session("employee", Role.EMPLOYEE, 2);
 
         assertTrue("管理员可做员工管理", PermissionGuard.isAllowed(admin, Permission.MANAGE_EMPLOYEE));
         assertTrue("管理员可做薪资管理", PermissionGuard.isAllowed(admin, Permission.MANAGE_SALARY));
@@ -127,10 +127,20 @@ public final class SelfCheck {
         Optional<Session> admin = auth.login("admin", "Admin@123");
         assertTrue("admin/Admin@123 登录成功", admin.isPresent());
         assertTrue("admin 角色为 ADMIN", admin.map(s -> s.role() == Role.ADMIN).orElse(false));
+        assertTrue("管理员 empId 为空", admin.map(Session::empId).orElse(null) == null);
 
         Optional<Session> employee = auth.login("employee", "User@123");
         assertTrue("employee/User@123 登录成功", employee.isPresent());
         assertTrue("employee 角色为 EMPLOYEE", employee.map(s -> s.role() == Role.EMPLOYEE).orElse(false));
+        assertTrue("employee 绑定员工 2", employee.map(Session::empId).orElse(-1) == 2);
+
+        Optional<Session> zhangwei = auth.login("zhangwei", "Employee@1");
+        assertTrue("zhangwei 登录成功", zhangwei.isPresent());
+        assertTrue("zhangwei 绑定员工 1", zhangwei.map(Session::empId).orElse(-1) == 1);
+
+        Optional<Session> machao = auth.login("machao", "Employee@1");
+        assertTrue("machao 登录成功", machao.isPresent());
+        assertTrue("machao 绑定员工 12", machao.map(Session::empId).orElse(-1) == 12);
 
         assertTrue("错误密码登录失败", auth.login("admin", "admin123").isEmpty());
         assertTrue("密码大小写敏感", auth.login("admin", "admin@123").isEmpty());

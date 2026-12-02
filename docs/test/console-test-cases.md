@@ -20,6 +20,10 @@
 | AU-11 | 退出登录 | 管理员菜单选 `5` | 提示“已退出登录”，回到登录页 | 黑盒 |
 | AU-12 | 输入 0 退出 | 用户名处输入 `0` | 退出程序，打印告别语 | 黑盒 |
 | AU-13 | 密码入库形式 | 查 `sys_user.password_hash` | 90 字符 PBKDF2 哈希，无明文 | SQL |
+| AU-14 | 管理员会话 empId | `admin` 登录后读 `session.empId()` | 为 `null`（管理员不归属员工） | 白盒 |
+| AU-15 | 员工会话绑定 | `employee` 登录后读 `session.empId()` | 为 `2`（李娜） | 白盒 |
+| AU-16 | 其他员工绑定 | `zhangwei` / `Employee@1` 登录 | `empId=1`（张伟） | 白盒 |
+| AU-17 | 离职员工绑定 | `machao` / `Employee@1` 登录 | `empId=12`（马超），账号仍可登录 | 白盒 |
 
 ## 2. 角色权限（PM）
 

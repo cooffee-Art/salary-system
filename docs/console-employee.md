@@ -98,7 +98,7 @@ JDBC 回归必须创建一个全新的专用库，名称以 salary_console_test_
 
 - Charles：原来的 ConsoleApplication(InputReader, AuthService) 构造函数保持可用；Main 使用新三参数构造函数注入 EmployeeMenu。主菜单其他模块位置不变。
 - Lucas：将员工 SQL 的 email、非空与唯一索引、M/F 性别值合入最终 sql/init.sql；约定 sys_salary.emp_id 外键。用户名唯一性及 JDBC 账号持久化属于账号模块，Validator.username/password 已可复用。
-- Lucas：Session 当前只有 username/role，还没有关联员工 ID；“我的信息”仍保留原菜单占位，待账号与员工关联确定后接入。
+- Lucas：Session 已携带 `empId`（管理员为空，普通员工为 `sys_user.emp_id`），“我的信息 / 我的薪资”可直接按 `session.empId()` 取本人数据。
 - Leo：薪资表按 sys_salary.emp_id 关联员工；有记录时删除转为离职，保留薪资查询所需数据。
 - 员工异常只携带语言 key 和参数；调用方通过 I18n.get 翻译，业务层不硬编码用户提示。
 - 个人分支 feature/console-refactor-employee，合并目标为 feature/console-refactor。

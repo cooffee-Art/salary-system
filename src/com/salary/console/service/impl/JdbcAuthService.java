@@ -53,6 +53,6 @@ public final class JdbcAuthService implements AuthService {
             return Optional.empty();
         }
 
-        return Optional.of(new Session(user.username(), user.role()));
+        return Optional.of(new Session(user.username(), user.role(), user.empId()));
     }
 }

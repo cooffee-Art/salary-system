@@ -12,8 +12,8 @@ import static com.salary.console.TestSupport.*;
 
 /** 无测试框架；只能对名称以 salary_console_test_ 开头的专用库运行。 */
 public final class EmployeeJdbcTestMain {
-    private static final Session ADMIN = new Session("admin", Role.ADMIN);
-    private static final Session USER = new Session("employee", Role.EMPLOYEE);
+    private static final Session ADMIN = new Session("admin", Role.ADMIN, null);
+    private static final Session USER = new Session("employee", Role.EMPLOYEE, 2);
     private static int sequence;
 
     private static Employee employee(int department) {
