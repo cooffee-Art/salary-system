@@ -30,6 +30,21 @@ public final class EmployeeService {
         return jdbc.transaction(connection -> requireEmployee(connection, id, false));
     }
 
+    /** 自助查询只使用登录会话中的员工绑定，不接收外部员工 ID。 */
+    public Employee findOwnProfile(Session session) {
+        if (!PermissionGuard.isAllowed(session, Permission.VIEW_OWN_PROFILE)) {
+            throw new ValidationException("validation.forbidden");
+        }
+        if (session.empId() == null || session.empId() < 1) {
+            throw new ValidationException("profile.unbound");
+        }
+        return jdbc.transaction(connection -> {
+            Employee employee = employees.find(connection, session.empId(), false);
+            if (employee == null) throw new ValidationException("profile.notFound");
+            return employee;
+        });
+    }
+
     public Employee create(Session session, Employee request) {
         requireAdmin(session);
         Employee employee = validate(request);

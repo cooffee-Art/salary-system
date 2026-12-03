@@ -34,6 +34,16 @@ public final class EmployeeMenu {
         }
     }
 
+    /** 普通员工只读入口，复用表头和双语字段格式，不显示管理子菜单。 */
+    public void showMyProfile(Session session) {
+        execute(() -> {
+            Employee employee = employees.findOwnProfile(session);
+            System.out.println(I18n.get("menu.profile"));
+            System.out.println(I18n.get("employee.header"));
+            showEmployee(employee);
+        });
+    }
+
     private void search(Session session) {
         String keyword = input.readLine("employee.keyword");
         showDepartments(session);
