@@ -1,6 +1,7 @@
 package com.salary.console;
 
 import com.salary.console.config.DatabaseConfig;
+import com.salary.console.dao.SalaryDao;
 import com.salary.console.db.DatabaseManager;
 import com.salary.console.i18n.I18n;
 import com.salary.console.service.AuthServiceFactory;
@@ -9,6 +10,8 @@ import com.salary.console.service.EmployeeService;
 import com.salary.console.ui.EmployeeMenu;
 import com.salary.console.ui.EndOfInputException;
 import com.salary.console.ui.InputReader;
+import com.salary.console.ui.ReportMenu;
+import com.salary.console.ui.SalaryMenu;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
@@ -34,7 +37,16 @@ public final class Main {
                     new EmployeeService(database),
                     new DepartmentService(database)
             );
-            new ConsoleApplication(input, AuthServiceFactory.create(database), employees).run();
+            SalaryDao salaryDao = database.isAvailable() ? new SalaryDao(database) : null;
+            SalaryMenu salaryMenu = new SalaryMenu(input, salaryDao);
+            ReportMenu reportMenu = salaryDao == null ? null : new ReportMenu(input, salaryDao);
+            new ConsoleApplication(
+                    input,
+                    AuthServiceFactory.create(database),
+                    employees,
+                    salaryMenu,
+                    reportMenu
+            ).run();
         } catch (EndOfInputException exception) {
             System.out.println(I18n.get("common.goodbye"));
         } catch (IllegalStateException exception) {
