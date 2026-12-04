@@ -2,7 +2,7 @@
 
 ## 完成范围
 
-对应 2026-12-01 任务清单 §3.4：普通员工“我的信息”、员工模块边界测试、与 Lucas 核对账号员工绑定。薪资入库、报表及“我的薪资”仍由 Leo / Lucas 负责。
+对应 2026-12-01 任务清单 §3.4：普通员工“我的信息”、员工模块边界测试、与 Lucas 核对账号员工绑定。薪资入库、部门报表及“我的薪资”已由 Leo / Lucas 在主分支完成。
 
 本分支 feature/console-self-service 基于 Lucas 的 feature/console-session-emp 提交 58a7f1a，包含其 PR #12 的会话绑定依赖；合并目标为 feature/console-refactor，建议先合并 PR #12。没有直接合并共享分支或 main。
 
