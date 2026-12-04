@@ -5,9 +5,9 @@
 > 技术栈：Java SE + JDBC + MySQL
 > **不使用 Spring Boot、Vue、浏览器或任何 Web 容器。**
 >
-> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n, JDBC authentication, employee/department CRUD and salary calculation are integrated. My Profile self-service is implemented on this branch; department report, salary persistence and My Salary remain integration tasks.
+> **Branch status:** `main` — final console version. Bilingual UI, JDBC authentication, employee/department CRUD, salary persistence, department report, My Profile and My Salary are complete.
 >
-> **分支状态：** 控制台骨架、双语、JDBC 登录、员工/部门 CRUD、薪资计算已整合；本分支已接入员工“我的信息”；部门报表、薪资入库和“我的薪资”待集成。
+> **分支状态：** `main` 为最终控制台版本；双语、JDBC 登录、员工/部门 CRUD、薪资入库、部门报表、我的信息/我的薪资均已完成。旧版 Web 主分支保留在 `legacy/main-web`。
 
 ---
 
@@ -18,14 +18,14 @@
 - 管理员 / 普通员工登录与角色权限
 - 员工信息管理（新增、查询、修改、删除）
 - 部门管理
-- 薪资计算与工资条打印
+- 薪资计算、薪资入库与工资条打印
+- 部门月度薪资报表
+- 普通员工“我的信息 / 我的薪资”
 - 中英文双语切换
 - 严格的数据验证（邮箱、手机号、密码、金额等）
 - MySQL 数据持久化（原生 JDBC）
 
-当前已完整接通：语言选择 → JDBC 登录 → 员工/部门管理 → 薪资计算/工资条。
-
-本分支已实现普通员工“我的信息”；部门报表、薪资入库和“我的薪资”待集成。
+当前已完整接通：语言选择 → JDBC 登录 → 员工/部门管理 → 薪资入库/工资条 → 部门报表 → 我的信息/我的薪资。
 
 程序通过终端菜单交互，不依赖图形界面或浏览器。
 
@@ -82,16 +82,16 @@ salary-system/
 │   ├── db/
 │   │   ├── DatabaseManager.java      # 连接管理与可用性探测
 │   │   └── JdbcOperations.java       # 事务、异常转换
-│   ├── dao/                          # Employee/Department/User JDBC DAO
+│   ├── dao/                          # Employee/Department/User/Salary JDBC DAO
 │   ├── model/                        # Employee/Department/Session/Role
 │   ├── salary/
 │   │   ├── model/SalaryRecord.java
 │   │   ├── service/SalaryCalculator.java
-│   │   └── util/SalarySlipFormatter.java
+│   │   └── util/                     # 工资条、部门报表格式化
 │   ├── security/PasswordHasher.java  # PBKDF2
 │   ├── service/                      # 业务服务、权限、登录工厂
 │   ├── validation/                   # 邮箱/手机号/密码/日期校验
-│   └── ui/                           # Menu、InputReader、员工/薪资菜单
+│   └── ui/                           # Menu、InputReader、员工/薪资/报表菜单
 ├── resources/
 │   ├── messages_zh.properties        # 中文语言包
 │   └── messages_en.properties        # 英文语言包
@@ -99,8 +99,9 @@ salary-system/
 │   └── init.sql                      # 建库、建表、测试数据（唯一初始化脚本）
 ├── scripts/
 │   ├── run-console.ps1               # 编译并启动
-│   └── test-console.ps1              # 白盒/双语/JDBC 回归
-├── tests/                            # 员工/校验 JDBC 测试
+│   ├── test-console.ps1              # 校验/薪资/员工 JDBC 回归
+│   └── test-self-service.ps1         # 我的信息自助查询回归
+├── tests/                            # 员工/薪资/自助查询 JDBC 测试
 ├── test/SelfCheck.java               # 登录/权限/哈希白盒自检
 ├── lib/
 │   └── mysql-connector-j-8.4.0.jar   # JDBC 驱动（本地放入，不提交）
@@ -108,8 +109,7 @@ salary-system/
 └── README.md
 ```
 
-> `sql/init.sql` 是唯一的数据库初始化脚本；员工/部门、JDBC 登录、薪资计算均已接入。
-> 本分支已实现员工“我的信息”；部门报表、薪资入库和“我的薪资”待集成。
+> `sql/init.sql` 是唯一的数据库初始化脚本；员工/部门、JDBC 登录、薪资入库、部门报表、我的信息/我的薪资均已接入。
 
 ---
 
@@ -259,7 +259,7 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
 结果：
 
 ```text
-Validator and localization: 449 checks passed.
+Validator and localization: 509 checks passed.
 ```
 
 覆盖：邮箱/手机号/密码正则、边界值、中英文 key 完整性、双语文案可读性。
@@ -275,10 +275,27 @@ Validator and localization: 449 checks passed.
 结果：
 
 ```text
+Salary JDBC: 23 checks passed.
 Employee/department JDBC: 50 checks passed.
 ```
 
-覆盖：部门/员工 CRUD、分页、重复数据、外键、离职保留、SQL 注入、权限拦截。
+覆盖：薪资入库、同员工同月唯一、部门月度报表、部门/员工 CRUD、分页、外键、离职保留、SQL 注入、权限拦截。
+
+#### 员工自助查询测试
+
+先准备一个导入 `sql/init.sql` 的独立测试库，再执行：
+
+```powershell
+.\scripts\test-self-service.ps1 -DatabaseProperties .local/self-test.properties
+```
+
+结果：
+
+```text
+Employee self-service and boundaries: 82 checks passed.
+```
+
+覆盖：真实登录绑定、多账号隔离、未绑定/失效绑定、超长字段、空值、重复数据、离职员工编辑、双语提示。
 
 #### 登录/权限白盒自检
 
@@ -501,50 +518,45 @@ com.salary.console.Main
 
 ## 13. Git 分支管理建议
 
-当前 `main` 仍保留可运行的 Web 版本；控制台重构在独立分支完成，避免重构期间破坏主分支。
+`main` 已是最终控制台版本；旧版 Web 主分支保留在 `legacy/main-web`，只用于查阅，不再开发。
 
 ### 13.1 分支模型
 
 ```text
-main
-└── feature/console-refactor          # 当前集成版（骨架/双语/登录/员工/薪资计算）
-    ├── feature/console-report        # Leo：部门报表 + 薪资入库
-    ├── feature/console-self-service  # Ming + Lucas：我的信息/我的薪资
-    └── feature/console-hardening     # Charles + Lucas：验收、测试与发布
+main                      # 最终控制台版本（当前）
+└── legacy/main-web       # 旧版 Web 版本（归档，不再开发）
+
+feature/console-refactor  # 已完成合并的历史集成分支
+├── feature/console-session-emp
+├── feature/console-self-service
+├── feature/console-salary-persist
+└── feature/console-report
 ```
 
-已合并到 `feature/console-refactor` 的历史分支：
-
-```text
-feature/console-refactor-architecture
-feature/console-refactor-employee
-feature/console-refactor-salary
-feature/console-refactor-db-auth
-```
-
-| 分支 | 用途 | 合并目标 |
+| 分支 | 用途 | 状态 |
 | --- | --- | --- |
-| `main` | 稳定可演示版本 | 只接受验收通过的合并 |
-| `feature/console-refactor` | 控制台重构集成 | 验收后合并到 `main` |
-| `feature/console-refactor-*` | 个人短期分支 | PR 到 `feature/console-refactor` |
-| `hotfix/*` | 紧急修复 | `main` + `feature/console-refactor` |
-| `docs/*` | 文档修改 | 对应分支 |
+| `main` | 最终控制台版本 | 已合并、可验收 |
+| `legacy/main-web` | 旧版 Web 版本 | 归档，不再开发 |
+| `feature/console-refactor` | 控制台重构集成分支 | 已合并到 `main` |
+| `feature/console-*` | 个人短期分支 | 已合并，可删除 |
+| `hotfix/*` | 紧急修复 | 从 `main` 创建，PR 回 `main` |
+| `docs/*` | 文档修改 | 从 `main` 创建，PR 回 `main` |
 
 ### 13.2 初始化分支
 
 ```bash
 git switch main
 git pull origin main
-git switch -c feature/console-refactor
-git push -u origin feature/console-refactor
+git switch -c feature/<topic>
+git push -u origin feature/<topic>
 ```
 
 ### 13.3 成员开发流程
 
 ```bash
-# 每次开发前同步集成分支
-git switch feature/console-refactor
-git pull origin feature/console-refactor
+# 每次开发前同步 main
+git switch main
+git pull origin main
 
 # 创建自己的短期分支（示例：部门报表）
 git switch -c feature/console-report
@@ -558,10 +570,10 @@ git push -u origin feature/console-report
 然后在 GitHub / Gitee 发起 PR，目标分支选择：
 
 ```text
-feature/console-refactor
+main
 ```
 
-不要直接 PR 到 `main`。
+不要直接向 `main` 推送未评审代码。
 
 ### 13.4 合并与验收
 
@@ -573,12 +585,12 @@ feature/console-refactor
    - 数据验证用例通过；
    - `sql/init.sql` 可在空库执行；
    - 没有引入 Spring / Vue 依赖。
-3. 每周至少一次将 `feature/console-refactor` 的最新代码合并回个人分支，减少冲突。
-4. 控制台版本通过老师验收后，再将 `feature/console-refactor` 合并到 `main`，并打标签：
+3. 每周至少一次从 `main` 同步个人分支，减少冲突。
+4. 版本验收后，在 `main` 上打标签：
 
 ```bash
 git switch main
-git merge --no-ff feature/console-refactor
+git pull origin main
 git tag -a v1.0-console -m "Console version accepted"
 git push origin main --tags
 ```
@@ -597,11 +609,11 @@ docs: 更新 README 与数据库脚本
 
 ### 13.6 注意事项
 
-- 不要直接在 `main` 上提交重构代码。
+- 不要直接在 `main` 上提交未评审代码。
 - 不要强制推送到共享分支。
-- 合并前先 `git pull --rebase origin feature/console-refactor`。
+- 合并前先 `git pull --rebase origin main`。
 - 数据库脚本变更必须同步通知全组。
-- 重构期间保持 `main` 可运行，便于随时演示 Web 版本。
+- `legacy/main-web` 只用于查阅，不再接受新功能或修复。
 
 ---
 
@@ -618,37 +630,42 @@ docs: 更新 README 与数据库脚本
 
 ## 15. 验收清单
 
-- [ ] 不依赖 Spring Boot / Vue
-- [ ] 使用原生 JDBC 连接 MySQL
-- [ ] `sql/init.sql` 可在空库执行
-- [ ] 默认管理员可登录
-- [ ] 中英文可切换，菜单和错误提示均本地化
-- [ ] 邮箱、手机号、密码校验生效
-- [ ] 员工 CRUD 正常
-- [ ] 薪资计算与工资条正常
-- [ ] 管理员/普通员工权限区分
-- [ ] `README.md` 中的命令可直接运行
+- [x] 不依赖 Spring Boot / Vue
+- [x] 使用原生 JDBC 连接 MySQL
+- [x] `sql/init.sql` 可在空库执行
+- [x] 默认管理员可登录
+- [x] 中英文可切换，菜单和错误提示均本地化
+- [x] 邮箱、手机号、密码校验生效
+- [x] 员工 CRUD 正常
+- [x] 薪资计算、入库与工资条正常
+- [x] 部门月度报表正常
+- [x] 普通员工只能查看“我的信息/我的薪资”
+- [x] 管理员/普通员工权限区分
+- [x] `README.md` 中的命令可直接运行
 
 ---
 
-## 16. 当前迭代待办（2026-12）
+## 16. 最终交付状态
 
-| 成员 | 下一步任务 | 验收标准 |
-| --- | --- | --- |
-| **Charles** | 1. 在 `feature/console-refactor` 上完成最终 review。<br>2. 从干净目录按 README 编译、跑 449 / 50 / 71 三组基础测试及新增 82 条自助查询断言。<br>3. 开 PR：`feature/console-refactor` → `main`（验收前不合并）。<br>4. 更新演示脚本与 README。 | 干净环境可启动；测试全绿；PR 评审通过 |
-| **Ming** | 本分支已完成“我的信息”、员工边界测试及真实账号绑定核对，依赖 Lucas 的 Session.empId（PR #12）。交付与复现见 [自助查询说明](docs/console-self-service.md)。 | 82 条新增断言通过；只能查看本人；管理员回归通过 |
-| **Leo** | 1. 新增 `SalaryDao`，把 `SalaryMenu` 的计算结果写入 `sys_salary`。<br>2. 实现部门月度报表 SQL（按部门 + 月份聚合）。<br>3. 补薪资入库/重复月份/报表测试。 | 薪资可持久化；同员工同月唯一；报表数字与数据库一致 |
-| **Lucas** | 1. 给 `Session` 增加 `empId`，从 `sys_user.emp_id` 读取。<br>2. 补“我的薪资”查询与权限测试。<br>3. 用 `sql/init.sql` 从空库重建，跑完整回归并更新测试报告。 | 登录用户与员工绑定正确；新库可重复初始化；回归通过 |
-| **全组** | 所有 PR 先合到 `feature/console-refactor`，不要直接推 `main`；验收通过后再合并 `main` 并打 `v1.0-console` 标签。 | 分支干净；无 Spring 依赖；README 与实际一致 |
+| 模块 | 负责人 | 状态 | 验证 |
+| --- | --- | --- | --- |
+| 控制台架构、双语 | Charles | ✅ 完成 | 菜单、语言切换、i18n key 完整性 |
+| 员工/部门 CRUD | Ming | ✅ 完成 | 50 条 JDBC 断言 |
+| 登录、Session.empId | Lucas | ✅ 完成 | 71 项白盒自检 |
+| 薪资计算/工资条 | Leo | ✅ 完成 | 工资条中英文正常 |
+| 薪资入库、部门报表 | Leo | ✅ 完成 | 23 条薪资 JDBC 断言 |
+| 我的信息/我的薪资 | Ming + Lucas | ✅ 完成 | 82 条自助查询断言 |
+| 校验/双语回归 | 全组 | ✅ 完成 | 509 条断言 |
 
-### 员工自助查询与边界回归
+最终测试基线：
 
-普通员工登录后选择“我的信息”，只按当前 Session.empId 读取本人资料。
-缺少或失效绑定会显示中英文提示，管理员管理权限保持独立。
-
-```powershell
-.\scripts\test-self-service.ps1 -DatabaseProperties .local/self-test.properties
+```text
+Validator and localization: 509 checks passed.
+Salary JDBC: 23 checks passed.
+Employee/department JDBC: 50 checks passed.
+Employee self-service and boundaries: 82 checks passed.
+SelfCheck: 71 passed, 0 failed.
 ```
 
-结果：449 条校验/语言包断言、82 条自助查询/边界断言通过。
-运行前按 [自助查询交付说明](docs/console-self-service.md) 初始化独立 salary_console_test_* 测试库。
+当前 `main` 为最终控制台版本；旧版 Web 主分支归档在 `legacy/main-web`，不再开发。
+后续如需修改，从 `main` 创建 `hotfix/*` 或 `feature/*` 分支并走 PR。
