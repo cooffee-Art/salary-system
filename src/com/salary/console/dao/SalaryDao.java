@@ -94,9 +94,15 @@ public final class SalaryDao {
                 }
             }
         } catch (SQLIntegrityConstraintViolationException exception) {
+            if (exception.getErrorCode() == 1452) {
+                throw foreignKeyException(exception);
+            }
             throw duplicateException(exception);
         } catch (SQLException exception) {
             // 个别驱动/版本不抛 SQLIntegrityConstraintViolationException，只给错误码 1062
+            if (exception.getErrorCode() == 1452) {
+                throw foreignKeyException(exception);
+            }
             if (exception.getErrorCode() == MYSQL_DUPLICATE_KEY
                     || "23000".equals(exception.getSQLState())) {
                 throw duplicateException(exception);
@@ -229,6 +235,12 @@ public final class SalaryDao {
 
     private ValidationException duplicateException(SQLException cause) {
         ValidationException error = new ValidationException("salary.duplicate");
+        error.initCause(cause);
+        return error;
+    }
+
+    private ValidationException foreignKeyException(SQLException cause) {
+        ValidationException error = new ValidationException("salary.employeeNotFound");
         error.initCause(cause);
         return error;
     }

@@ -10,6 +10,7 @@ import com.salary.console.ui.EmployeeMenu;
 import com.salary.console.ui.InputReader;
 import com.salary.console.ui.Menu;
 import com.salary.console.ui.MenuItem;
+import com.salary.console.ui.ReportMenu;
 import com.salary.console.ui.SalaryMenu;
 
 import java.util.ArrayList;
@@ -25,6 +26,8 @@ public final class ConsoleApplication {
     private final InputReader input;
     private final AuthService authService;
     private final EmployeeMenu employeeMenu;
+    private final SalaryMenu salaryMenu;
+    private final ReportMenu reportMenu;
     private boolean running = true;
 
     public ConsoleApplication(InputReader input, AuthService authService) {
@@ -32,9 +35,16 @@ public final class ConsoleApplication {
     }
 
     public ConsoleApplication(InputReader input, AuthService authService, EmployeeMenu employeeMenu) {
+        this(input, authService, employeeMenu, null, null);
+    }
+
+    public ConsoleApplication(InputReader input, AuthService authService, EmployeeMenu employeeMenu,
+                              SalaryMenu salaryMenu, ReportMenu reportMenu) {
         this.input = input;
         this.authService = authService;
         this.employeeMenu = employeeMenu;
+        this.salaryMenu = salaryMenu;
+        this.reportMenu = reportMenu;
     }
 
     public void run() {
@@ -126,16 +136,40 @@ public final class ConsoleApplication {
                 }));
                 items.add(new MenuItem("salary", "menu.salary", () -> {
                     if (PermissionGuard.require(session, Permission.MANAGE_SALARY)) {
-                        new SalaryMenu(input).run();
+                        if (salaryMenu == null) {
+                            notImplemented("module.salary");
+                        } else {
+                            salaryMenu.run();
+                        }
                     }
                 }));
-                items.add(new MenuItem("report", "menu.report",
-                        () -> guarded(session, Permission.VIEW_REPORT, "module.report")));
+                items.add(new MenuItem("report", "menu.report", () -> {
+                    if (PermissionGuard.require(session, Permission.VIEW_REPORT)) {
+                        if (reportMenu == null) {
+                            notImplemented("module.report");
+                        } else {
+                            reportMenu.run();
+                        }
+                    }
+                }));
             } else {
                 items.add(new MenuItem("profile", "menu.profile",
-                        () -> guarded(session, Permission.VIEW_OWN_PROFILE, "module.profile")));
+                        () -> {
+                            if (PermissionGuard.require(session, Permission.VIEW_OWN_PROFILE)) {
+                                if (employeeMenu == null) notImplemented("module.profile");
+                                else employeeMenu.showMyProfile(session);
+                            }
+                        }));
                 items.add(new MenuItem("my-salary", "menu.mySalary",
-                        () -> guarded(session, Permission.VIEW_OWN_SALARY, "module.mySalary")));
+                        () -> {
+                            if (PermissionGuard.require(session, Permission.VIEW_OWN_SALARY)) {
+                                if (salaryMenu == null || !salaryMenu.canUseDatabase()) {
+                                    notImplemented("module.mySalary");
+                                } else {
+                                    salaryMenu.showMySalary(session);
+                                }
+                            }
+                        }));
             }
 
             items.add(new MenuItem("language", "menu.switchLanguage", () -> {
@@ -162,12 +196,6 @@ public final class ConsoleApplication {
                 }
                 default -> selected.action().run();
             }
-        }
-    }
-
-    private void guarded(Session session, Permission permission, String moduleKey) {
-        if (PermissionGuard.require(session, permission)) {
-            notImplemented(moduleKey);
         }
     }
 

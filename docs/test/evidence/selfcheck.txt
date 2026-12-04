@@ -55,8 +55,14 @@
   PASS  数据库可连接
   PASS  admin/Admin@123 登录成功
   PASS  admin 角色为 ADMIN
+  PASS  管理员 empId 为空
   PASS  employee/User@123 登录成功
   PASS  employee 角色为 EMPLOYEE
+  PASS  employee 绑定员工 2
+  PASS  zhangwei 登录成功
+  PASS  zhangwei 绑定员工 1
+  PASS  machao 登录成功
+  PASS  machao 绑定员工 12
   PASS  错误密码登录失败
   PASS  密码大小写敏感
   PASS  不存在的用户登录失败
@@ -71,4 +77,4 @@
   PASS  重复用户名被唯一键拒绝
   PASS  拒绝后 admin 仍只有 1 条
 
-结果：通过 65 项，失败 0 项
+结果：通过 71 项，失败 0 项
