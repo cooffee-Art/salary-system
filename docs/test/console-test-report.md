@@ -18,12 +18,12 @@
 
 | 类别 | 用例数 | 通过 | 失败 | 备注 |
 | --- | --- | --- | --- | --- |
-| 登录与账号 AU | 13 | 13 | 0 | 含注入、停用账号 |
+| 登录与账号 AU | 17 | 17 | 0 | 含注入、停用账号、Session.empId 绑定 |
 | 角色权限 PM | 8 | 8 | 0 | 权限矩阵白盒 |
 | 双语 I18N | 7 | 7 | 0 | 中英各跑完整流程 |
 | 数据库初始化 DB | 12 | 12 | 0 | 空库建库 + 重复执行 + 金额一致性 |
 | 数据校验 V | 11 | — | — | 待 Ming 的 `Validator` 合并后执行 |
-| 白盒自检合计 | 65 项断言 | 65 | 0 | `java ... SelfCheck` 退出码 0 |
+| 白盒自检合计 | 71 项断言 | 71 | 0 | `java ... SelfCheck` 退出码 0 |
 
 - 编译：`javac` 退出码 0，无警告级错误。
 - 启动：有 MySQL 时走 JDBC 登录；MySQL 不可用时自动退回内存演示账号，程序不崩。
@@ -113,16 +113,16 @@ Login successful. Welcome, admin (Administrator).
 
 程序可启动、可登录、可退出，符合 DB-09。
 
-### 3.6 白盒自检（65 项断言，全部 PASS）
+### 3.6 白盒自检（71 项断言，全部 PASS）
 
 ```text
 [1] 密码哈希 PBKDF2        8 项
 [2] 角色权限矩阵            9 项
 [3] 双语语言包完整性       34 项
-[4] JDBC 登录（sys_user）  11 项
+[4] JDBC 登录（sys_user）  15 项（含 empId 绑定：管理员为空，员工 2/1/12）
 [5] SQL 注入防护            2 项
 [6] 用户名唯一键            3 项
-结果：通过 65 项，失败 0 项
+结果：通过 71 项，失败 0 项
 ```
 
 复现命令：
@@ -146,3 +146,16 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "out;test-out;resources;l
 - 真实库 `salary_db` 未执行过 `init.sql`（会 DROP 旧 Web 版数据），所有验证在 `salary_db_console_test` 完成。正式切换前需确认旧数据可弃或先备份。
 - 并发登录、连接池未涉及：控制台单用户场景，每次操作新开连接即可。
 - 性能未测：课程项目规模，无此需求。
+
+## 员工自助阶段补充回归（Ming，2026-12-03）
+
+上文为原阶段记录；Validator 与“我的信息”现已实现，不再以旧截图中的占位提示判断当前功能状态。
+
+- javac --release 17 编译通过。
+- ValidatorTestMain：449 条通过。
+- EmployeeSelfServiceTestMain：82 条新增断言通过。
+- EmployeeJdbcTestMain：原50条通过。
+- SelfCheck：71项通过，0失败（包含 Lucas 的 empId 依赖）。
+- 独立 Main 进程：3名员工账号仅见本人，中文/英文及离职状态正确，管理员菜单保留。
+- 专用测试库分别从最新 init.sql 副本初始化；测试员工已在 finally 清理，专用库验证后清理。
+- 详细环境、账号绑定、分支依赖与复现见 [员工自助交付](../console-self-service.md)。

@@ -133,7 +133,12 @@ public final class ConsoleApplication {
                         () -> guarded(session, Permission.VIEW_REPORT, "module.report")));
             } else {
                 items.add(new MenuItem("profile", "menu.profile",
-                        () -> guarded(session, Permission.VIEW_OWN_PROFILE, "module.profile")));
+                        () -> {
+                            if (PermissionGuard.require(session, Permission.VIEW_OWN_PROFILE)) {
+                                if (employeeMenu == null) notImplemented("module.profile");
+                                else employeeMenu.showMyProfile(session);
+                            }
+                        }));
                 items.add(new MenuItem("my-salary", "menu.mySalary",
                         () -> guarded(session, Permission.VIEW_OWN_SALARY, "module.mySalary")));
             }

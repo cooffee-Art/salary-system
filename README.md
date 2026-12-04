@@ -5,9 +5,9 @@
 > 技术栈：Java SE + JDBC + MySQL
 > **不使用 Spring Boot、Vue、浏览器或任何 Web 容器。**
 >
-> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n, JDBC authentication, employee/department CRUD and salary calculation are integrated. Department report, salary persistence and employee self-service are the remaining team tasks.
+> **Branch status:** `feature/console-refactor` — console skeleton, bilingual i18n, JDBC authentication, employee/department CRUD and salary calculation are integrated. My Profile self-service is implemented on this branch; department report, salary persistence and My Salary remain integration tasks.
 >
-> **分支状态：** 控制台骨架、双语、JDBC 登录、员工/部门 CRUD、薪资计算已整合；部门报表、薪资入库和员工自助查询仍待完成。
+> **分支状态：** 控制台骨架、双语、JDBC 登录、员工/部门 CRUD、薪资计算已整合；本分支已接入员工“我的信息”；部门报表、薪资入库和“我的薪资”待集成。
 
 ---
 
@@ -25,7 +25,7 @@
 
 当前已完整接通：语言选择 → JDBC 登录 → 员工/部门管理 → 薪资计算/工资条。
 
-部门报表、薪资入库、普通员工“我的信息/我的薪资”仍在开发中。
+本分支已实现普通员工“我的信息”；部门报表、薪资入库和“我的薪资”待集成。
 
 程序通过终端菜单交互，不依赖图形界面或浏览器。
 
@@ -109,7 +109,7 @@ salary-system/
 ```
 
 > `sql/init.sql` 是唯一的数据库初始化脚本；员工/部门、JDBC 登录、薪资计算均已接入。
-> 部门报表、薪资入库和员工自助查询仍在开发中。
+> 本分支已实现员工“我的信息”；部门报表、薪资入库和“我的薪资”待集成。
 
 ---
 
@@ -259,7 +259,7 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
 结果：
 
 ```text
-Validator and localization: 443 checks passed.
+Validator and localization: 449 checks passed.
 ```
 
 覆盖：邮箱/手机号/密码正则、边界值、中英文 key 完整性、双语文案可读性。
@@ -291,7 +291,7 @@ java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" `
 结果：
 
 ```text
-结果：通过 65 项，失败 0 项
+结果：通过 71 项，失败 0 项
 ```
 
 #### 初始化数据规模
@@ -635,8 +635,20 @@ docs: 更新 README 与数据库脚本
 
 | 成员 | 下一步任务 | 验收标准 |
 | --- | --- | --- |
-| **Charles** | 1. 在 `feature/console-refactor` 上完成最终 review。<br>2. 从干净目录按 README 编译、跑 443 / 50 / 65 三组测试。<br>3. 开 PR：`feature/console-refactor` → `main`（验收前不合并）。<br>4. 更新演示脚本与 README。 | 干净环境可启动；测试全绿；PR 评审通过 |
-| **Ming** | 1. 补员工自助“我的信息”菜单（依赖 `Session.empId`）。<br>2. 补员工模块边界测试：超长字段、空部门、离职员工编辑。<br>3. 配合 Lucas 把普通员工账号绑定到 `sys_user.emp_id`。 | 普通员工登录后只能查看自己的信息；管理员不受影响 |
+| **Charles** | 1. 在 `feature/console-refactor` 上完成最终 review。<br>2. 从干净目录按 README 编译、跑 449 / 50 / 71 三组基础测试及新增 82 条自助查询断言。<br>3. 开 PR：`feature/console-refactor` → `main`（验收前不合并）。<br>4. 更新演示脚本与 README。 | 干净环境可启动；测试全绿；PR 评审通过 |
+| **Ming** | 本分支已完成“我的信息”、员工边界测试及真实账号绑定核对，依赖 Lucas 的 Session.empId（PR #12）。交付与复现见 [自助查询说明](docs/console-self-service.md)。 | 82 条新增断言通过；只能查看本人；管理员回归通过 |
 | **Leo** | 1. 新增 `SalaryDao`，把 `SalaryMenu` 的计算结果写入 `sys_salary`。<br>2. 实现部门月度报表 SQL（按部门 + 月份聚合）。<br>3. 补薪资入库/重复月份/报表测试。 | 薪资可持久化；同员工同月唯一；报表数字与数据库一致 |
 | **Lucas** | 1. 给 `Session` 增加 `empId`，从 `sys_user.emp_id` 读取。<br>2. 补“我的薪资”查询与权限测试。<br>3. 用 `sql/init.sql` 从空库重建，跑完整回归并更新测试报告。 | 登录用户与员工绑定正确；新库可重复初始化；回归通过 |
 | **全组** | 所有 PR 先合到 `feature/console-refactor`，不要直接推 `main`；验收通过后再合并 `main` 并打 `v1.0-console` 标签。 | 分支干净；无 Spring 依赖；README 与实际一致 |
+
+### 员工自助查询与边界回归
+
+普通员工登录后选择“我的信息”，只按当前 Session.empId 读取本人资料。
+缺少或失效绑定会显示中英文提示，管理员管理权限保持独立。
+
+```powershell
+.\scripts\test-self-service.ps1 -DatabaseProperties .local/self-test.properties
+```
+
+结果：449 条校验/语言包断言、82 条自助查询/边界断言通过。
+运行前按 [自助查询交付说明](docs/console-self-service.md) 初始化独立 salary_console_test_* 测试库。
