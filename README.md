@@ -514,6 +514,33 @@ messages_en.properties
 com.salary.console.Main
 ```
 
+### 12.7 IDEA 仍运行旧 Spring Boot 配置
+
+如果 IDEA 报：
+
+```text
+错误: 找不到或无法加载主类 com.example.salarysystem.SalarySystemApplication
+```
+
+说明 IDE 还在使用重构前的 **Spring Boot Run Configuration**，不是控制台程序有问题。旧类已删除，`pom.xml` 也不再存在。
+
+处理步骤：
+
+1. `Run` → `Edit Configurations`，删除 `SalarySystemApplication`（Spring Boot 类型）以及旧的 `FlightManagement`、`TESTJDBC` 配置。
+2. `Add New Configuration` → `Application`：
+   - Main class：`com.salary.console.Main`
+   - Module：`salary-system`
+   - Working directory：项目根目录
+   - VM options：`-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8`
+   - Before launch：`Build`（不要选 Maven）
+3. 确认 `src` 是 Sources Root、`resources` 是 Resources Root，并把 `lib/mysql-connector-j-8.4.0.jar` 加入 Module Dependencies。
+4. 如果 Maven 工具窗口还在，执行 `Unlink Maven Projects` 或关闭 IDEA 后删除 `.idea/`，重新以普通 Java 项目打开。
+5. 最稳妥的方式是直接使用脚本，不经过 IDEA 运行配置：
+
+```powershell
+.\scripts\run-console.ps1
+```
+
 ---
 
 ## 13. Git 分支管理建议
