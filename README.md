@@ -68,6 +68,16 @@ mysql --version
 
 确保 `java` 和 `javac` 来自同一个 JDK。
 
+如果 `javac -version` 没有输出、直接崩溃，或脚本提示 `Compilation failed` 但看不到编译器错误，通常是 Windows 的 Oracle `javapath` 启动器损坏。请把 `JAVA_HOME` 指向真实 JDK，例如：
+
+```powershell
+$env:JAVA_HOME = "C:\Javas\Java\jdk-25.0.4.1"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+javac -version
+```
+
+脚本会自动在 `JAVA_HOME`、注册表和常见 JDK 目录中寻找可用 JDK；设置 `JAVA_HOME` 后重新运行即可。
+
 ---
 
 ## 4. 项目结构
