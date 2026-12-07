@@ -14,7 +14,8 @@ import java.util.Properties;
  * 1. 环境变量 SALARY_DB_URL / SALARY_DB_USER / SALARY_DB_PASSWORD
  * 2. 兼容旧变量 DB_URL / DB_USER / DB_PASSWORD
  * 3. -Dsalary.db.config 指定的 properties 文件（db.url / db.user / db.password）
- * 4. 默认值
+ * 4. 从当前工作目录向上查找 database-local.properties / database.properties
+ * 5. 默认值
  */
 public record DatabaseConfig(String url, String user, String password) {
 
@@ -26,9 +27,9 @@ public record DatabaseConfig(String url, String user, String password) {
 
     public static DatabaseConfig load() {
         Properties properties = new Properties();
-        String file = System.getProperty("salary.db.config");
-        if (file != null && !file.isBlank()) {
-            try (Reader reader = Files.newBufferedReader(Path.of(file), StandardCharsets.UTF_8)) {
+        Path file = resolveConfigFile();
+        if (file != null) {
+            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 properties.load(reader);
             } catch (IOException exception) {
                 throw new IllegalStateException("db.configError", exception);
@@ -40,6 +41,29 @@ public record DatabaseConfig(String url, String user, String password) {
                 value("SALARY_DB_USER", "DB_USER", properties, "db.user", "root"),
                 value("SALARY_DB_PASSWORD", "DB_PASSWORD", properties, "db.password", "")
         );
+    }
+
+    /**
+     * 显式 -Dsalary.db.config 优先；否则从 user.dir 开始向上找本机配置文件。
+     * 这样在 IDEA 中即使忘记写 VM option，只要工作目录在项目内也能连上数据库。
+     */
+    private static Path resolveConfigFile() {
+        String explicit = System.getProperty("salary.db.config");
+        if (explicit != null && !explicit.isBlank()) {
+            return Path.of(explicit);
+        }
+
+        Path directory = Path.of(System.getProperty("user.dir", ".")).toAbsolutePath();
+        for (int depth = 0; depth < 6 && directory != null; depth++) {
+            for (String name : new String[]{"database-local.properties", "database.properties"}) {
+                Path candidate = directory.resolve(name);
+                if (Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+            }
+            directory = directory.getParent();
+        }
+        return null;
     }
 
     public boolean usesPlaceholderPassword() {

@@ -181,7 +181,10 @@ salary_db
 ```
 
 也可以使用环境变量 `SALARY_DB_URL`、`SALARY_DB_USER`、`SALARY_DB_PASSWORD`（兼容 `DB_URL` / `DB_USER` / `DB_PASSWORD`）；环境变量优先。
-不提供配置时默认 localhost:3306/salary_db、root、空密码。
+
+没有设置 `-Dsalary.db.config` 时，程序会从当前工作目录向上查找 `database-local.properties` / `database.properties`，因此 IDEA 直接运行 `com.salary.console.Main` 也能自动加载项目根目录的本地配置。
+
+不提供任何配置时默认 localhost:3306/salary_db、root、空密码。
 完整的表结构、约束和测试数据统一由 `sql/init.sql` 提供；员工/部门模块、登录权限和薪资计算均已接入。
 配置、建表、校验规则与交接说明详见 [员工模块文档](docs/console-employee.md)。
 
