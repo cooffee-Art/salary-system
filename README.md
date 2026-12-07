@@ -554,6 +554,33 @@ com.salary.console.Main
 .\scripts\run-console.ps1
 ```
 
+### 12.8 `数据库操作失败，请检查连接配置及MySQL服务`
+
+这条提示是业务层统一错误文案，真实原因需要打开调试堆栈确认。临时在 IDEA 的 VM options 或命令行加入：
+
+```text
+-Dsalary.db.debug=true
+```
+
+再次运行，控制台会打印真实的 `SQLException`。
+
+常见对应关系：
+
+| 堆栈关键字 | 原因 | 处理 |
+| --- | --- | --- |
+| `Access denied for user` | 密码错误 | 修改 `database-local.properties` 的 `db.password` |
+| `Communications link failure` | MySQL 未启动/端口不对 | 启动 MySQL80，检查 3306 |
+| `Unknown database 'salary_db'` | 数据库不存在 | 执行 `sql/init.sql` |
+| `No suitable driver found` | 缺少 JDBC 驱动 | 把驱动 JAR 放入 `lib/` 并加入 classpath |
+
+注意：**本项目是纯 Java 项目，没有 `pom.xml`，也不是 Maven 项目。** JDBC 驱动放在：
+
+```text
+lib/mysql-connector-j-8.4.0.jar
+```
+
+不要在 `pom.xml` 中加 MySQL 依赖——项目已经不使用 Maven。
+
 ---
 
 ## 13. Git 分支管理建议

@@ -24,6 +24,9 @@ public final class JdbcOperations {
                 throw exception;
             }
         } catch (SQLException exception) {
+            if (Boolean.getBoolean("salary.db.debug")) {
+                exception.printStackTrace();
+            }
             String key = switch (exception.getErrorCode()) {
                 case 1062 -> "validation.recordDuplicate";
                 case 1451 -> "department.inUse";
