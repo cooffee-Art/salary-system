@@ -8,6 +8,8 @@
 > **Branch status:** `main` — final console version. Bilingual UI, JDBC authentication, employee/department CRUD, salary persistence, department report, My Profile and My Salary are complete.
 >
 > **分支状态：** `main` 为最终控制台版本；双语、JDBC 登录、员工/部门 CRUD、薪资入库、部门报表、我的信息/我的薪资均已完成。旧版 Web 主分支保留在 `legacy/main-web`。
+>
+> English version: [README_EN.md](README_EN.md)
 
 ---
 
