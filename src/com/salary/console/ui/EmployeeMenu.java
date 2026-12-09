@@ -87,8 +87,8 @@ public final class EmployeeMenu {
     }
 
     private Employee readEmployee(Session session) {
-        String empNo = Validator.required(input.readLine("employee.empNoPrompt"), "employee.empNo", 20);
-        String name = Validator.required(input.readLine("employee.namePrompt"), "employee.name", 50);
+        String empNo = Validator.empNo(input.readLine("employee.empNoPrompt"));
+        String name = Validator.name(input.readLine("employee.namePrompt"));
         int gender = input.readInt("employee.genderPrompt", 0, 2);
         String email = Validator.email(input.readLine("employee.emailPrompt"));
         String phone = Validator.phone(input.readLine("employee.phonePrompt"));

@@ -48,7 +48,7 @@ public final class EmployeeService {
     public Employee create(Session session, Employee request) {
         requireAdmin(session);
         Employee employee = validate(request);
-        return jdbc.transaction(connection -> {
+        return employeeTransaction(connection -> {
             checkReferences(connection, employee, 0);
             int id = employees.insert(connection, employee);
             return employees.find(connection, id, false);
@@ -58,7 +58,7 @@ public final class EmployeeService {
     public Employee update(Session session, int id, Employee request) {
         requireAdmin(session);
         Employee employee = validate(request);
-        return jdbc.transaction(connection -> {
+        return employeeTransaction(connection -> {
             requireEmployee(connection, id, true);
             checkReferences(connection, employee, id);
             employees.update(connection, id, employee);
@@ -91,8 +91,8 @@ public final class EmployeeService {
 
     private Employee validate(Employee request) {
         if (request == null) throw new ValidationException("employee.invalid");
-        String empNo = Validator.required(request.empNo(), "employee.empNo", 20);
-        String name = Validator.required(request.name(), "employee.name", 50);
+        String empNo = Validator.empNo(request.empNo());
+        String name = Validator.name(request.name());
         String email = Validator.email(request.email());
         String phone = Validator.phone(request.phone());
         if (request.deptId() < 1) throw new ValidationException("validation.fieldRequired", "employee.department");
@@ -103,6 +103,26 @@ public final class EmployeeService {
             throw new ValidationException("validation.futureDate");
         return new Employee(0, empNo, name, request.gender(), email, phone, request.deptId(),
                 request.hireDate(), request.status(), null);
+    }
+
+    /**
+     * 员工写操作事务。
+     *
+     * <p>并发下两个请求可能同时通过 duplicate 预查，最终由数据库唯一索引拦截。
+     * JdbcOperations 会把 1062 统一映射为 validation.recordDuplicate；
+     * 员工模块对外统一成 employee.duplicate，保证提示一致。</p>
+     */
+    private <T> T employeeTransaction(JdbcOperations.Work<T> work) {
+        try {
+            return jdbc.transaction(work);
+        } catch (ValidationException exception) {
+            if ("validation.recordDuplicate".equals(exception.key())) {
+                ValidationException mapped = new ValidationException("employee.duplicate");
+                mapped.initCause(exception);
+                throw mapped;
+            }
+            throw exception;
+        }
     }
 
     public static void requireAdmin(Session session) {

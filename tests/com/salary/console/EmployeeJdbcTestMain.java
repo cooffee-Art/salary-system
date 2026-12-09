@@ -18,7 +18,8 @@ public final class EmployeeJdbcTestMain {
 
     private static Employee employee(int department) {
         int number = ++sequence;
-        return new Employee(0, "T" + number, "Test " + number, "M", "test" + number + "@example.com",
+        return new Employee(0, String.format("E%03d", 100 + number), "Tester", "M",
+                "test" + number + "@example.com",
                 String.format("138%08d", number), department, LocalDate.of(2024, 1, 1), 1, null);
     }
 
@@ -95,6 +96,16 @@ public final class EmployeeJdbcTestMain {
         int special = departments.create(ADMIN, "O'Brien");
         check(departments.list(ADMIN).stream().anyMatch(d -> d.id() == special), "parameterized department name");
         departments.delete(ADMIN, special);
+
+        // 工号格式：必须 E + 3 位数字；小写自动转大写；姓名不允许数字
+        fails("validation.empNo.format", () -> employees.create(ADMIN,
+                change(employee(finance), "E01", "bad-empno@example.com", "13900000101", finance)));
+        Employee normalized = employees.create(ADMIN,
+                change(employee(finance), "e001", "lower-empno@example.com", "13900000102", finance));
+        check("E001".equals(normalized.empNo()), "lowercase empNo normalized to uppercase");
+        Employee badName = new Employee(0, "E998", "张三1", "M", "bad-name@example.com",
+                "13900000103", finance, LocalDate.of(2024, 1, 1), 1, null);
+        fails("validation.name.format", () -> employees.create(ADMIN, badName));
 
         fails("validation.forbidden", () -> employees.create(USER, employee(development)));
         fails("validation.forbidden", () -> employees.search(USER, "", null, 1, 10));
