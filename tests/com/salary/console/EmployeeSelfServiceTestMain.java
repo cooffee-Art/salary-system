@@ -49,7 +49,7 @@ public final class EmployeeSelfServiceTestMain {
         List<Integer> created = new ArrayList<>();
         try {
             String suffix = Long.toUnsignedString(System.nanoTime(), 36);
-            Employee draft = new Employee(0, "SS" + suffix, "Boundary", "M", suffix + "@example.com",
+            Employee draft = new Employee(0, "E900", "Boundary", "M", suffix + "@example.com",
                     "199" + String.format("%08d", Math.floorMod(System.nanoTime(), 100000000)), 1, null, 1, null);
             Employee saved = employees.create(admin, draft);
             created.add(saved.id());
@@ -63,8 +63,8 @@ public final class EmployeeSelfServiceTestMain {
                     with(saved, saved.empNo(), saved.name(), saved.email(), "", 1, 1),
                     with(saved, saved.empNo(), saved.name(), saved.email(), saved.phone(), 0, 1),
                     with(saved, saved.empNo(), saved.name(), saved.email(), saved.phone(), Integer.MAX_VALUE, 1),
-                    with(saved, "NE" + suffix, saved.name(), "lina@example.com", "19800000001", 1, 1),
-                    with(saved, "NP" + suffix, saved.name(), "fresh" + suffix + "@example.com", "13800138001", 1, 1)
+                    with(saved, "E901", saved.name(), "lina@example.com", "19800000001", 1, 1),
+                    with(saved, "E902", saved.name(), "fresh" + suffix + "@example.com", "13800138001", 1, 1)
             );
             String[] keys = {"validation.tooLong", "validation.tooLong", "validation.tooLong",
                     "validation.fieldRequired", "validation.fieldRequired", "validation.fieldRequired",
@@ -79,11 +79,11 @@ public final class EmployeeSelfServiceTestMain {
             }
             fails("validation.forbidden", () -> employees.update(lina, saved.id(), saved));
             fails("validation.forbidden", () -> employees.create(lina, saved));
-            Employee edge = with(saved, "E".repeat(20), "名".repeat(50), "a".repeat(88) + "@example.com", saved.phone(), 1, 0);
+            Employee edge = with(saved, saved.empNo(), "名".repeat(50), "a".repeat(88) + "@example.com", saved.phone(), 1, 0);
             employees.update(admin, saved.id(), edge);
             Employee maximum = employees.find(admin, saved.id());
-            check(maximum.empNo().length() == 20 && maximum.name().codePointCount(0, maximum.name().length()) == 50
-                    && maximum.email().length() == 100, "exact maximum field lengths accepted");
+            check(maximum.name().codePointCount(0, maximum.name().length()) == 50
+                    && maximum.email().length() == 100, "exact maximum name/email lengths accepted");
             employees.update(admin, saved.id(), with(maximum, saved.empNo(), "Edited former employee", saved.email(), saved.phone(), 2, 0));
             Employee edited = employees.find(admin, saved.id());
             check(edited.status() == 0 && edited.name().equals("Edited former employee") && edited.deptId() == 2,
@@ -119,7 +119,7 @@ public final class EmployeeSelfServiceTestMain {
         check(admin.contains("Add Employee") && admin.contains("Delete / Mark as Left"), "admin management still opens");
         long before = employees.search(new Session("admin", Role.ADMIN, null), "", null, 1, 100).total();
         String emptyDepartment = console(database, employees, auth,
-                "1\nadmin\nAdmin@123\n1\n2\nEMPTY01\nEmpty Department\n0\nempty@example.com\n13922220000\n\n0\n0\n");
+                "1\nadmin\nAdmin@123\n1\n2\nE950\nEmpty Department\n0\nempty@example.com\n13922220000\n\n0\n0\n");
         check(emptyDepartment.contains("ID must be a positive integer."), "blank department rejected through console");
         check(employees.search(new Session("admin", Role.ADMIN, null), "", null, 1, 100).total() == before,
                 "blank department console input saves nothing");

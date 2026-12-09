@@ -68,11 +68,11 @@ public final class SalaryJdbcTestMain {
             devDept = insertDepartment(database, devName);
             finDept = insertDepartment(database, finName);
 
-            e1 = insertEmployee(database, devDept, "L" + suffix + "A", "Leo A",
+            e1 = insertEmployee(database, devDept, "E971", "Leo A",
                     "leo" + suffix + "a@test.local", "139" + suffix.substring(0, 8));
-            e2 = insertEmployee(database, devDept, "L" + suffix + "B", "Leo B",
+            e2 = insertEmployee(database, devDept, "E972", "Leo B",
                     "leo" + suffix + "b@test.local", "138" + suffix.substring(0, 8));
-            e3 = insertEmployee(database, finDept, "L" + suffix + "C", "Leo C",
+            e3 = insertEmployee(database, finDept, "E973", "Leo C",
                     "leo" + suffix + "c@test.local", "137" + suffix.substring(0, 8));
 
             // 1) 正常插入 + 查询
@@ -80,7 +80,7 @@ public final class SalaryJdbcTestMain {
             SalaryRecord saved = dao.findByEmpIdAndMonth(e1, MONTH);
             check(saved != null && saved.getId() > 0, "insert then find by employee/month");
             check(saved.getEmployeeId() == e1, "employee_id mapping");
-            check(("L" + suffix + "A").equals(saved.getEmpId()), "emp_no join mapping");
+            check(("E971").equals(saved.getEmpId()), "emp_no join mapping");
             check("Leo A".equals(saved.getEmpName()), "employee name join");
             check(new BigDecimal("1090.00").compareTo(saved.getActualSalary()) == 0, "actual pay persisted");
 

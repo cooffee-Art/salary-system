@@ -2,6 +2,7 @@ package com.salary.console.validation;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** 供员工、登录及账号模块复用的纯 Java 校验。 */
@@ -13,6 +14,24 @@ public final class Validator {
         if (normalized.isEmpty()) throw new ValidationException("validation.fieldRequired", fieldKey);
         if (normalized.codePointCount(0, normalized.length()) > maxLength)
             throw new ValidationException("validation.tooLong", fieldKey, maxLength);
+        return normalized;
+    }
+
+    /** 工号：必填，统一转大写后必须匹配 E + 3 位数字。 */
+    public static String empNo(String value) {
+        String normalized = required(value, "employee.empNo", 20).toUpperCase(Locale.ROOT);
+        if (!normalized.matches("^E\\d{3}$")) {
+            throw new ValidationException("validation.empNo.format");
+        }
+        return normalized;
+    }
+
+    /** 姓名：必填，只允许中文、英文字母、空格和间隔号。 */
+    public static String name(String value) {
+        String normalized = required(value, "employee.name", 50);
+        if (!normalized.matches("^[\\u4e00-\\u9fa5a-zA-Z\\s·]+$")) {
+            throw new ValidationException("validation.name.format");
+        }
         return normalized;
     }
 
