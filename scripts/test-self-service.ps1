@@ -11,3 +11,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Validation tests failed.' }
 & $java "-Dsalary.db.config=$DatabaseProperties" -cp 'out;resources;lib/*' com.salary.console.EmployeeSelfServiceTestMain
 if ($LASTEXITCODE -ne 0) { throw 'Self-service tests failed.' }
+& $java "-Dsalary.db.config=$DatabaseProperties" -cp 'out;resources;lib/*' com.salary.console.SalarySelfServiceTestMain
+if ($LASTEXITCODE -ne 0) { throw 'Salary self-service tests failed.' }

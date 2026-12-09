@@ -6,6 +6,7 @@ import com.salary.console.model.Session;
 import com.salary.console.salary.model.SalaryRecord;
 import com.salary.console.salary.service.SalaryCalculator;
 import com.salary.console.salary.util.SalarySlipFormatter;
+import com.salary.console.service.SalaryService;
 import com.salary.console.validation.ValidationException;
 
 import java.math.BigDecimal;
@@ -21,18 +22,24 @@ public final class SalaryMenu {
     private final InputReader input;
     private final SalaryCalculator calculator = new SalaryCalculator();
     private final SalaryDao salaryDao;
+    private final SalaryService salaryService;
 
     public SalaryMenu(InputReader input) {
-        this(input, null);
+        this(input, null, null);
     }
 
     public SalaryMenu(InputReader input, SalaryDao salaryDao) {
+        this(input, salaryDao, null);
+    }
+
+    public SalaryMenu(InputReader input, SalaryDao salaryDao, SalaryService salaryService) {
         this.input = input;
         this.salaryDao = salaryDao;
+        this.salaryService = salaryService;
     }
 
     public boolean canUseDatabase() {
-        return salaryDao != null;
+        return salaryDao != null || salaryService != null;
     }
 
     public void run() {
@@ -113,25 +120,17 @@ public final class SalaryMenu {
         }
     }
 
-    /** 普通员工：只按 Session.empId 查询本人某月薪资。 */
+    /** 普通员工：只按 Session.empId 查询本人某月薪资；校验与查询在 Service 层。 */
     public void showMySalary(Session session) {
-        if (session == null || session.empId() == null) {
-            System.out.println(I18n.get("profile.unbound"));
-            return;
-        }
-        if (salaryDao == null) {
+        if (salaryService == null) {
             System.out.println(I18n.get("salary.databaseRequired"));
             return;
         }
 
         String month = readMonth("salary.monthPrompt");
         try {
-            SalaryRecord record = salaryDao.findByEmpIdAndMonth(session.empId(), month);
-            if (record == null) {
-                System.out.println(I18n.get("salary.notFound"));
-            } else {
-                System.out.println(SalarySlipFormatter.format(record));
-            }
+            SalaryRecord record = salaryService.findOwnSalary(session, month);
+            System.out.println(SalarySlipFormatter.format(record));
         } catch (ValidationException exception) {
             printValidation(exception);
         }
