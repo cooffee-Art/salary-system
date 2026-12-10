@@ -275,11 +275,11 @@ Validator and localization: 509 checks passed.
 结果：
 
 ```text
-Salary JDBC: 23 checks passed.
+Salary JDBC: 32 checks passed.
 Employee/department JDBC: 50 checks passed.
 ```
 
-覆盖：薪资入库、同员工同月唯一、部门月度报表、部门/员工 CRUD、分页、外键、离职保留、SQL 注入、权限拦截。
+覆盖：薪资入库、按员工历史查询、同月唯一、修改/删除、部门月度报表、部门/员工 CRUD、分页、外键、离职保留、SQL 注入、权限拦截。
 
 #### 员工自助查询测试
 
@@ -317,9 +317,10 @@ java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" `
 部门 6
 员工 13
 用户 4
-薪资 39
+薪资 736（在职员工 入职当月 → 2026-12；离职员工 入职当月 → 离职当月，无缺月）
 实发金额异常行数 0
 扣款超额行数 0
+缺月行数 0
 ```
 
 ## 9. 控制台菜单
@@ -653,7 +654,7 @@ docs: 更新 README 与数据库脚本
 | 员工/部门 CRUD | Ming | ✅ 完成 | 50 条 JDBC 断言 |
 | 登录、Session.empId | Lucas | ✅ 完成 | 71 项白盒自检 |
 | 薪资计算/工资条 | Leo | ✅ 完成 | 工资条中英文正常 |
-| 薪资入库、部门报表 | Leo | ✅ 完成 | 23 条薪资 JDBC 断言 |
+| 薪资入库/历史/改删/部门报表 | Leo | ✅ 完成 | 32 条薪资 JDBC 断言 |
 | 我的信息/我的薪资 | Ming + Lucas | ✅ 完成 | 82 条自助查询断言 |
 | 校验/双语回归 | 全组 | ✅ 完成 | 509 条断言 |
 

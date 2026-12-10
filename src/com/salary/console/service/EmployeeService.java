@@ -101,8 +101,13 @@ public final class EmployeeService {
             throw new ValidationException("validation.gender");
         if (request.hireDate() != null && request.hireDate().isAfter(LocalDate.now()))
             throw new ValidationException("validation.futureDate");
+        if (request.leaveDate() != null) {
+            if (request.leaveDate().isAfter(LocalDate.now())) throw new ValidationException("validation.futureDate");
+            if (request.hireDate() != null && request.leaveDate().isBefore(request.hireDate()))
+                throw new ValidationException("validation.leaveBeforeHire");
+        }
         return new Employee(0, empNo, name, request.gender(), email, phone, request.deptId(),
-                request.hireDate(), request.status(), null);
+                request.hireDate(), request.leaveDate(), request.status(), null);
     }
 
     public static void requireAdmin(Session session) {

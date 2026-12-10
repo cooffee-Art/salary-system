@@ -39,14 +39,15 @@ sys_user（登录账号表）
 | 表 | 字段要点 | 约束 |
 | --- | --- | --- |
 | `sys_department` | `dept_name` | PK `id`；UK `uk_dept_name`（部门名唯一，避免报表出现同名部门） |
-| `sys_employee` | `emp_no`、`name`、`gender`、`email`、`phone`、`dept_id`、`hire_date`、`status` | PK `id`；UK `uk_emp_no` / `uk_email` / `uk_phone`；FK `fk_emp_dept`；索引 `idx_emp_name` |
+| `sys_employee` | `emp_no`、`name`、`gender`、`email`、`phone`、`dept_id`、`hire_date`、`leave_date`、`status` | PK `id`；UK `uk_emp_no` / `uk_email` / `uk_phone`；FK `fk_emp_dept`；索引 `idx_emp_name` |
 | `sys_user` | `username`、`password_hash`、`role`、`status`、`emp_id` | PK `id`；UK `uk_username`；FK `fk_user_emp` |
 | `sys_salary` | `emp_id`、`salary_month`、`base_pay`、`bonus`、`deduction`、`actual_pay` | PK `id`；UK `uk_emp_month(emp_id, salary_month)`；FK `fk_salary_emp`；索引 `idx_salary_month` |
 
 关键设计点：
 
 1. **防重复发薪**：`uk_emp_month` 保证同一员工同一月只有一条薪资记录，业务层的“已存在”预检查只是提示，最终由数据库兜底。
-2. **三唯一键对应校验用例**：工号、邮箱、手机号各自唯一，`V-08`（重复数据）在库层面就会失败。
+2. **历史连续月度**：在职员工从入职当月连续记录到当前月（2026-12），离职员工记录到 `leave_date` 所在月；脚本末尾用递归 CTE 生成应有月份序列，左连薪资表检查缺月，预期为空集。
+3. **三唯一键对应校验用例**：工号、邮箱、手机号各自唯一，`V-08`（重复数据）在库层面就会失败。
 3. **金额精度**：`DECIMAL(10,2)`，不用 `FLOAT/DOUBLE`，避免发薪对账出现浮点误差。
 4. **角色类型**：`ENUM('ADMIN','EMPLOYEE')`，写错角色直接报错，不会存进非法值。
 5. **密码**：`VARCHAR(200)` 存 `pbkdf2$sha256$迭代$盐$哈希`（本机默认 120000 次迭代，90 字符），不存明文。
@@ -60,11 +61,11 @@ sys_user（登录账号表）
 | 普通员工 | `zhangwei` | `Employee@1` | 1 张伟（技术部） | 验证“我的信息 / 我的薪资”按人取数 |
 | 普通员工 | `machao` | `Employee@1` | 12 马超（运维部，已离职） | 验证离职员工数据的查询口径 |
 
-测试数据规模：**6 个部门、13 名员工（12 在职 + 1 离职）、4 个登录账号、39 条薪资记录**（2024-07 / 08 / 09 连续三个月，13 人 × 3 个月）。
+测试数据规模：**6 个部门、13 名员工（12 在职 + 1 离职）、4 个登录账号、736 条薪资记录**。在职员工从入职当月连续记录到 2026-12；离职员工马超记录到 2024-06，中间没有缺月。
 
 - 部门：技术部、财务部、人事部、市场部、行政部、运维部，每个部门都有在职员工
 - 员工：工号 `E001`~`E013`，邮箱、手机号互不重复，覆盖 6 个部门
-- 薪资：每月每条记录满足 `实发 = 基本工资 + 奖金 - 扣款`，且扣款不超过“基本工资 + 奖金”
+- 薪资：每月每条记录满足 `实发 = 基本工资 + 奖金 - 扣款`，且扣款不超过“基本工资 + 奖金”；基本工资随工龄按年递增，奖金按月在合理区间浮动
 - 脚本末尾会输出各部门在职人数与当月实发合计，可直接对照报表口径
 
 ## 5. 初始化步骤
@@ -82,7 +83,7 @@ mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql
 # 也可用 HeidiSQL / MySQL Workbench 打开 sql/init.sql 执行
 ```
 
-脚本末尾会输出四张表的记录数，正常应为：部门 6、员工 13、用户 4、薪资 39；随后两条校验应输出「实发金额异常行数 0」「扣款超额行数 0」。
+脚本末尾会输出四张表的记录数，正常应为：部门 6、员工 13、用户 4、薪资 736；随后两条金额校验应输出「实发金额异常行数 0」「扣款超额行数 0」，缺月检测查询结果为空集。
 
 ## 6. 连接配置
 

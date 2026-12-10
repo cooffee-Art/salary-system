@@ -125,6 +125,25 @@ public final class SalaryJdbcTestMain {
             check(sqlTotals[2].compareTo(sumAmount(reportRows, "total_deduction")) == 0, "report deduction equals SQL sum");
             check(sqlTotals[3].compareTo(sumAmount(reportRows, "total_actual")) == 0, "report actual equals SQL sum");
 
+            // 7) 按员工查询全部历史，按月份升序
+            List<SalaryRecord> history = dao.findByEmployee(e1);
+            check(history.size() == 2, "employee history contains both months");
+            check(MONTH.equals(history.get(0).getSalaryMonth()), "history ordered by month ascending");
+            check(OTHER_MONTH.equals(history.get(1).getSalaryMonth()), "history second month");
+
+            // 8) 修改某员工某月薪资，实发重新计算
+            SalaryRecord updated = salary(e1, MONTH, "1200.00", "100.00", "20.00");
+            check(dao.update(e1, MONTH, updated), "update existing month returns true");
+            SalaryRecord afterUpdate = dao.findByEmpIdAndMonth(e1, MONTH);
+            check(new BigDecimal("1280.00").compareTo(afterUpdate.getActualSalary()) == 0,
+                    "actual pay recalculated after update");
+            check(dao.update(e1, "2099-03", updated) == false, "update missing month returns false");
+
+            // 9) 删除某员工某月薪资；不存在返回 false
+            check(dao.delete(e2, MONTH), "delete existing month returns true");
+            check(dao.findByEmpIdAndMonth(e2, MONTH) == null, "deleted month is gone");
+            check(dao.delete(e2, MONTH) == false, "delete missing month returns false");
+
             // 6) 用报表格式化器打印
             System.out.println("========== SalaryDao 部门月度报表（" + MONTH + "） ==========");
             System.out.println(ReportFormatter.format(toSummaries(reportRows)));

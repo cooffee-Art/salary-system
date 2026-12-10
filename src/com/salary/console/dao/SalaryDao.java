@@ -164,6 +164,67 @@ public final class SalaryDao {
         return jdbc.transaction(connection -> findByMonth(connection, month));
     }
 
+    /** 查询某员工的全部历史薪资，按月份升序；无数据返回空列表。 */
+    public List<SalaryRecord> findByEmployee(Connection connection, int empId) throws SQLException {
+        String sql = SELECT + "WHERE s.emp_id = ? ORDER BY s.salary_month ASC";
+        List<SalaryRecord> records = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, empId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    records.add(map(result));
+                }
+            }
+        }
+        return records;
+    }
+
+    /** 便捷方法：自行获取连接查询员工历史。 */
+    public List<SalaryRecord> findByEmployee(int empId) {
+        requireDatabase();
+        return jdbc.transaction(connection -> findByEmployee(connection, empId));
+    }
+
+    /**
+     * 更新某员工某月薪资；记录不存在返回 {@code false}。
+     * 调用方应先用 {@link SalaryCalculator} 算好 {@code actualSalary} 再写入。
+     */
+    public boolean update(Connection connection, int empId, String month, SalaryRecord record) throws SQLException {
+        String sql = "UPDATE sys_salary SET base_pay=?, bonus=?, deduction=?, actual_pay=? "
+                + "WHERE emp_id=? AND salary_month=?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setBigDecimal(1, record.getBaseSalary());
+            statement.setBigDecimal(2, zeroIfNull(record.getBonus()));
+            statement.setBigDecimal(3, zeroIfNull(record.getDeduction()));
+            statement.setBigDecimal(4, record.getActualSalary());
+            statement.setInt(5, empId);
+            statement.setString(6, month);
+            return statement.executeUpdate() > 0;
+        }
+    }
+
+    /** 便捷方法：自行获取连接并在事务中更新。 */
+    public boolean update(int empId, String month, SalaryRecord record) {
+        requireDatabase();
+        return jdbc.transaction(connection -> update(connection, empId, month, record));
+    }
+
+    /** 删除某员工某月薪资；记录不存在返回 {@code false}。 */
+    public boolean delete(Connection connection, int empId, String month) throws SQLException {
+        String sql = "DELETE FROM sys_salary WHERE emp_id=? AND salary_month=?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, empId);
+            statement.setString(2, month);
+            return statement.executeUpdate() > 0;
+        }
+    }
+
+    /** 便捷方法：自行获取连接并在事务中删除。 */
+    public boolean delete(int empId, String month) {
+        requireDatabase();
+        return jdbc.transaction(connection -> delete(connection, empId, month));
+    }
+
     // ------------------------------------------------------------------
     // 部门月度报表
     // ------------------------------------------------------------------
