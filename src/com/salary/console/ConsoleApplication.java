@@ -139,7 +139,7 @@ public final class ConsoleApplication {
                         if (salaryMenu == null) {
                             notImplemented("module.salary");
                         } else {
-                            salaryMenu.run();
+                            salaryMenu.run(session);
                         }
                     }
                 }));

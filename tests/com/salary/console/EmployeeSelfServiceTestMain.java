@@ -50,7 +50,7 @@ public final class EmployeeSelfServiceTestMain {
         try {
             String suffix = Long.toUnsignedString(System.nanoTime(), 36);
             Employee draft = new Employee(0, "SS" + suffix, "Boundary", "M", suffix + "@example.com",
-                    "199" + String.format("%08d", Math.floorMod(System.nanoTime(), 100000000)), 1, null, 1, null);
+                    "199" + String.format("%08d", Math.floorMod(System.nanoTime(), 100000000)), 1, null, null, 1, null);
             Employee saved = employees.create(admin, draft);
             created.add(saved.id());
             long total = employees.search(admin, "", null, 1, 100).total();
@@ -101,7 +101,7 @@ public final class EmployeeSelfServiceTestMain {
     }
 
     private static Employee with(Employee e, String number, String name, String email, String phone, int department, int status) {
-        return new Employee(0, number, name, e.gender(), email, phone, department, e.hireDate(), status, null);
+        return new Employee(0, number, name, e.gender(), email, phone, department, e.hireDate(), e.leaveDate(), status, null);
     }
 
     private static void verifyMenus(DatabaseManager database, EmployeeService employees, JdbcAuthService auth,

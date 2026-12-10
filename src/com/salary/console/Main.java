@@ -7,6 +7,7 @@ import com.salary.console.i18n.I18n;
 import com.salary.console.service.AuthServiceFactory;
 import com.salary.console.service.DepartmentService;
 import com.salary.console.service.EmployeeService;
+import com.salary.console.service.SalaryService;
 import com.salary.console.ui.EmployeeMenu;
 import com.salary.console.ui.EndOfInputException;
 import com.salary.console.ui.InputReader;
@@ -38,7 +39,8 @@ public final class Main {
                     new DepartmentService(database)
             );
             SalaryDao salaryDao = database.isAvailable() ? new SalaryDao(database) : null;
-            SalaryMenu salaryMenu = new SalaryMenu(input, salaryDao);
+            SalaryService salaryService = database.isAvailable() ? new SalaryService(database) : null;
+            SalaryMenu salaryMenu = new SalaryMenu(input, salaryService);
             ReportMenu reportMenu = salaryDao == null ? null : new ReportMenu(input, salaryDao);
             new ConsoleApplication(
                     input,

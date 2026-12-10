@@ -19,11 +19,11 @@ public final class EmployeeJdbcTestMain {
     private static Employee employee(int department) {
         int number = ++sequence;
         return new Employee(0, "T" + number, "Test " + number, "M", "test" + number + "@example.com",
-                String.format("138%08d", number), department, LocalDate.of(2024, 1, 1), 1, null);
+                String.format("138%08d", number), department, LocalDate.of(2024, 1, 1), null, 1, null);
     }
 
     private static Employee change(Employee e, String empNo, String email, String phone, int department) {
-        return new Employee(0, empNo, e.name(), e.gender(), email, phone, department, e.hireDate(), e.status(), null);
+        return new Employee(0, empNo, e.name(), e.gender(), email, phone, department, e.hireDate(), e.leaveDate(), e.status(), null);
     }
 
     public static void main(String[] args) throws Exception {
@@ -73,7 +73,7 @@ public final class EmployeeJdbcTestMain {
         check(employees.find(ADMIN, first.id()).empNo().equals(first.empNo()), "keep own unique values");
         fails("employee.duplicate", () -> employees.update(ADMIN, second.id(), first));
         check(employees.find(ADMIN, second.id()).empNo().equals(second.empNo()), "failed update unchanged");
-        Employee cleared = new Employee(0, first.empNo(), "Edited", null, first.email(), first.phone(), finance, null, 0, null);
+        Employee cleared = new Employee(0, first.empNo(), "Edited", null, first.email(), first.phone(), finance, null, null, 0, null);
         employees.update(ADMIN, first.id(), cleared);
         Employee updated = employees.find(ADMIN, first.id());
         check(updated.gender() == null && updated.hireDate() == null && updated.status() == 0, "clear optional fields");
