@@ -40,6 +40,7 @@ logs/
 .local/
 application-local.yaml
 database-local.properties
+sql/salary-seed-values.sql
 
 # ---------- 本地跑测临时目录 ----------
 _run/

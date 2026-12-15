@@ -1,7 +1,7 @@
 package com.salary.console.config;
 
 import java.io.IOException;
-import java.io.Reader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,8 +29,12 @@ public record DatabaseConfig(String url, String user, String password) {
         Properties properties = new Properties();
         Path file = resolveConfigFile();
         if (file != null) {
-            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                properties.load(reader);
+            try {
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                if (text.startsWith("\uFEFF")) {
+                    text = text.substring(1);
+                }
+                properties.load(new StringReader(text));
             } catch (IOException exception) {
                 throw new IllegalStateException("db.configError", exception);
             }

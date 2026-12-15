@@ -20,11 +20,11 @@ public final class EmployeeJdbcTestMain {
         int number = ++sequence;
         return new Employee(0, String.format("E%03d", 100 + number), "Tester", "M",
                 "test" + number + "@example.com",
-                String.format("138%08d", number), department, LocalDate.of(2024, 1, 1), 1, null);
+                String.format("138%08d", number), department, LocalDate.of(2024, 1, 1), null, 1, null);
     }
 
     private static Employee change(Employee e, String empNo, String email, String phone, int department) {
-        return new Employee(0, empNo, e.name(), e.gender(), email, phone, department, e.hireDate(), e.status(), null);
+        return new Employee(0, empNo, e.name(), e.gender(), email, phone, department, e.hireDate(), e.leaveDate(), e.status(), null);
     }
 
     public static void main(String[] args) throws Exception {
@@ -74,7 +74,7 @@ public final class EmployeeJdbcTestMain {
         check(employees.find(ADMIN, first.id()).empNo().equals(first.empNo()), "keep own unique values");
         fails("employee.duplicate", () -> employees.update(ADMIN, second.id(), first));
         check(employees.find(ADMIN, second.id()).empNo().equals(second.empNo()), "failed update unchanged");
-        Employee cleared = new Employee(0, first.empNo(), "Edited", null, first.email(), first.phone(), finance, null, 0, null);
+        Employee cleared = new Employee(0, first.empNo(), "Edited", null, first.email(), first.phone(), finance, null, null, 0, null);
         employees.update(ADMIN, first.id(), cleared);
         Employee updated = employees.find(ADMIN, first.id());
         check(updated.gender() == null && updated.hireDate() == null && updated.status() == 0, "clear optional fields");
@@ -104,7 +104,7 @@ public final class EmployeeJdbcTestMain {
                 change(employee(finance), "e001", "lower-empno@example.com", "13900000102", finance));
         check("E001".equals(normalized.empNo()), "lowercase empNo normalized to uppercase");
         Employee badName = new Employee(0, "E998", "张三1", "M", "bad-name@example.com",
-                "13900000103", finance, LocalDate.of(2024, 1, 1), 1, null);
+                "13900000103", finance, LocalDate.of(2024, 1, 1), null, 1, null);
         fails("validation.name.format", () -> employees.create(ADMIN, badName));
 
         fails("validation.forbidden", () -> employees.create(USER, employee(development)));

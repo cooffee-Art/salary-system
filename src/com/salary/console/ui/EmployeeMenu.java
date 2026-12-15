@@ -94,10 +94,11 @@ public final class EmployeeMenu {
         String phone = Validator.phone(input.readLine("employee.phonePrompt"));
         showDepartments(session);
         int department = Validator.positiveId(input.readLine("employee.departmentPrompt"));
-        var date = Validator.date(input.readLine("employee.datePrompt"));
+        var hireDate = Validator.date(input.readLine("employee.datePrompt"));
+        var leaveDate = Validator.date(input.readLine("employee.leaveDatePrompt"));
         int status = input.readInt("employee.statusPrompt", 0, 1);
         return new Employee(0, empNo, name, gender == 0 ? null : gender == 1 ? "M" : "F",
-                email, phone, department, date, status, null);
+                email, phone, department, hireDate, leaveDate, status, null);
     }
 
     private void showEmployee(Employee employee) {
@@ -106,10 +107,11 @@ public final class EmployeeMenu {
             case "F", "女" -> I18n.get("employee.female");
             default -> "-";
         };
-        System.out.printf("%d | %s | %s | %s | %s | %s | %s | %s | %s%n",
+        System.out.printf("%d | %s | %s | %s | %s | %s | %s | %s | %s | %s%n",
                 employee.id(), employee.empNo(), employee.name(), gender, employee.email(), employee.phone(),
                 employee.deptName() == null ? "-" : employee.deptName(),
                 employee.hireDate() == null ? "-" : employee.hireDate(),
+                employee.leaveDate() == null ? "-" : employee.leaveDate(),
                 I18n.get(employee.status() == 1 ? "employee.active" : "employee.inactive"));
     }
 

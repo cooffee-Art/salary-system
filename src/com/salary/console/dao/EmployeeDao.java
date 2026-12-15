@@ -61,7 +61,7 @@ public final class EmployeeDao {
 
     public int insert(Connection connection, Employee employee) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("INSERT INTO sys_employee "
-                + "(emp_no,name,gender,email,phone,dept_id,hire_date,status) VALUES (?,?,?,?,?,?,?,?)",
+                + "(emp_no,name,gender,email,phone,dept_id,hire_date,leave_date,status) VALUES (?,?,?,?,?,?,?,?,?)",
                 Statement.RETURN_GENERATED_KEYS)) {
             bindEmployee(statement, employee);
             statement.executeUpdate();
@@ -74,9 +74,9 @@ public final class EmployeeDao {
 
     public void update(Connection connection, int id, Employee employee) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("UPDATE sys_employee SET "
-                + "emp_no=?,name=?,gender=?,email=?,phone=?,dept_id=?,hire_date=?,status=? WHERE id=?")) {
+                + "emp_no=?,name=?,gender=?,email=?,phone=?,dept_id=?,hire_date=?,leave_date=?,status=? WHERE id=?")) {
             bindEmployee(statement, employee);
-            statement.setInt(9, id);
+            statement.setInt(10, id);
             statement.executeUpdate();
         }
     }
@@ -85,7 +85,9 @@ public final class EmployeeDao {
         statement.setString(1, employee.empNo()); statement.setString(2, employee.name());
         statement.setString(3, employee.gender()); statement.setString(4, employee.email());
         statement.setString(5, employee.phone()); statement.setInt(6, employee.deptId());
-        statement.setObject(7, employee.hireDate(), Types.DATE); statement.setInt(8, employee.status());
+        statement.setObject(7, employee.hireDate(), Types.DATE);
+        statement.setObject(8, employee.leaveDate(), Types.DATE);
+        statement.setInt(9, employee.status());
     }
 
     /** 薪资模块尚未建表时，也保守地转离职，禁止丢失潜在的历史关联。 */
@@ -108,10 +110,13 @@ public final class EmployeeDao {
     }
 
     private Employee map(ResultSet result) throws SQLException {
-        Date date = result.getDate("hire_date");
+        Date hireDate = result.getDate("hire_date");
+        Date leaveDate = result.getDate("leave_date");
         return new Employee(result.getInt("id"), result.getString("emp_no"), result.getString("name"),
                 result.getString("gender"), result.getString("email"), result.getString("phone"),
-                result.getInt("dept_id"), date == null ? null : date.toLocalDate(),
+                result.getInt("dept_id"),
+                hireDate == null ? null : hireDate.toLocalDate(),
+                leaveDate == null ? null : leaveDate.toLocalDate(),
                 result.getInt("status"), result.getString("dept_name"));
     }
 }
