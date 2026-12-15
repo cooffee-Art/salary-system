@@ -5,9 +5,9 @@
 > 技术栈：Java SE + JDBC + MySQL
 > **不使用 Spring Boot、Vue、浏览器或任何 Web 容器。**
 >
-> **Branch status:** `main` — final console version. Bilingual UI, JDBC authentication, employee/department CRUD, salary persistence, department report, My Profile and My Salary are complete.
+> **Branch status:** `main` — final console version. Bilingual UI, JDBC authentication, employee/department CRUD, salary persistence/history/CRUD, department report, My Profile and My Salary are complete.
 >
-> **分支状态：** `main` 为最终控制台版本；双语、JDBC 登录、员工/部门 CRUD、薪资入库、部门报表、我的信息/我的薪资均已完成。旧版 Web 主分支保留在 `legacy/main-web`。
+> **分支状态：** `main` 为最终控制台版本；双语、JDBC 登录、员工/部门 CRUD、薪资入库/历史/增删改查、部门报表、我的信息/我的薪资均已完成。旧版 Web 主分支保留在 `legacy/main-web`。
 >
 > English version: [README_EN.md](README_EN.md)
 
@@ -20,7 +20,7 @@
 - 管理员 / 普通员工登录与角色权限
 - 员工信息管理（新增、查询、修改、删除）
 - 部门管理
-- 薪资计算、薪资入库与工资条打印
+- 薪资计算、薪资入库、历史查询、增删改查与工资条打印
 - 部门月度薪资报表
 - 普通员工“我的信息 / 我的薪资”
 - 中英文双语切换
@@ -99,7 +99,7 @@ salary-system/
 │   ├── salary/
 │   │   ├── model/SalaryRecord.java
 │   │   ├── service/SalaryCalculator.java
-│   │   └── util/                     # 工资条、部门报表格式化
+│   │   └── util/                     # 工资条、历史、部门报表格式化
 │   ├── security/PasswordHasher.java  # PBKDF2
 │   ├── service/                      # 业务服务、权限、登录工厂
 │   ├── validation/                   # 邮箱/手机号/密码/日期校验
@@ -112,7 +112,7 @@ salary-system/
 ├── scripts/
 │   ├── run-console.ps1               # 编译并启动
 │   ├── test-console.ps1              # 校验/薪资/员工 JDBC 回归
-│   └── test-self-service.ps1         # 我的信息自助查询回归
+│   └── test-self-service.ps1         # 我的信息/我的薪资自助查询回归
 ├── tests/                            # 员工/薪资/自助查询 JDBC 测试
 ├── test/SelfCheck.java               # 登录/权限/哈希白盒自检
 ├── lib/
@@ -165,6 +165,8 @@ salary_db
 ```
 
 > 警告：`init.sql` 会删除并重建这四张表，仅用于本地练习或测试库。
+>
+> 本版本新增 `leave_date` 字段与连续月度薪资历史；如果本地还是旧库，需要重新执行 `init.sql` 升级表结构（会重置数据，请先备份）。
 >
 > 不要直接对包含正式数据的数据库执行。
 
@@ -274,7 +276,7 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
 结果：
 
 ```text
-Validator and localization: 509 checks passed.
+Validator and localization: 545 checks passed.
 ```
 
 覆盖：邮箱/手机号/密码正则、边界值、中英文 key 完整性、双语文案可读性。
@@ -291,7 +293,7 @@ Validator and localization: 509 checks passed.
 
 ```text
 Salary JDBC: 32 checks passed.
-Employee/department JDBC: 50 checks passed.
+Employee/department JDBC: 53 checks passed.
 ```
 
 覆盖：薪资入库、按员工历史查询、同月唯一、修改/删除、部门月度报表、部门/员工 CRUD、分页、外键、离职保留、SQL 注入、权限拦截。
@@ -308,6 +310,7 @@ Employee/department JDBC: 50 checks passed.
 
 ```text
 Employee self-service and boundaries: 82 checks passed.
+Salary self-service: 21 checks passed.
 ```
 
 覆盖：真实登录绑定、多账号隔离、未绑定/失效绑定、超长字段、空值、重复数据、离职员工编辑、双语提示。
@@ -720,20 +723,21 @@ docs: 更新 README 与数据库脚本
 | 模块 | 负责人 | 状态 | 验证 |
 | --- | --- | --- | --- |
 | 控制台架构、双语 | Charles | ✅ 完成 | 菜单、语言切换、i18n key 完整性 |
-| 员工/部门 CRUD | Ming | ✅ 完成 | 50 条 JDBC 断言 |
+| 员工/部门 CRUD | Ming | ✅ 完成 | 53 条 JDBC 断言 |
 | 登录、Session.empId | Lucas | ✅ 完成 | 71 项白盒自检 |
 | 薪资计算/工资条 | Leo | ✅ 完成 | 工资条中英文正常 |
 | 薪资入库/历史/改删/部门报表 | Leo | ✅ 完成 | 32 条薪资 JDBC 断言 |
-| 我的信息/我的薪资 | Ming + Lucas | ✅ 完成 | 82 条自助查询断言 |
-| 校验/双语回归 | 全组 | ✅ 完成 | 509 条断言 |
+| 我的信息/我的薪资 | Ming + Lucas | ✅ 完成 | 82 + 21 条自助查询断言 |
+| 校验/双语回归 | 全组 | ✅ 完成 | 545 条断言 |
 
 最终测试基线：
 
 ```text
-Validator and localization: 509 checks passed.
-Salary JDBC: 23 checks passed.
-Employee/department JDBC: 50 checks passed.
+Validator and localization: 545 checks passed.
+Salary JDBC: 32 checks passed.
+Employee/department JDBC: 53 checks passed.
 Employee self-service and boundaries: 82 checks passed.
+Salary self-service: 21 checks passed.
 SelfCheck: 71 passed, 0 failed.
 ```
 

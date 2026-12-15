@@ -6,7 +6,7 @@
 >
 > **No Spring Boot, no Vue, no browser, and no web container.**
 >
-> **Branch status:** `main` is the final console version. Bilingual UI, JDBC authentication, employee/department CRUD, salary persistence, department reports, My Profile, and My Salary are complete.
+> **Branch status:** `main` is the final console version. Bilingual UI, JDBC authentication, employee/department CRUD, salary persistence/history/CRUD, department reports, My Profile, and My Salary are complete.
 >
 > The previous Web version is archived on `legacy/main-web` and is no longer developed.
 >
@@ -75,6 +75,7 @@ Employee / department / salary / report / self-service operations
 - Department monthly salary report
 - Employee self-service “My Profile”
 - Employee self-service “My Salary”
+- Salary history and admin salary CRUD (add / edit / delete)
 - Chinese/English switching at runtime
 - Validation for email, phone, password, dates, IDs, and amounts
 - Native JDBC transactions and SQL error translation
@@ -194,6 +195,7 @@ salary-system/
 │   │   ├── model/SalaryRecord.java
 │   │   ├── service/SalaryCalculator.java
 │   │   ├── util/SalarySlipFormatter.java
+│   │   ├── util/SalaryHistoryFormatter.java
 │   │   ├── util/ReportFormatter.java
 │   │   ├── util/TextAlign.java
 │   │   └── SalaryTestMain.java
@@ -204,6 +206,7 @@ salary-system/
 │   │   ├── AuthServiceFactory.java
 │   │   ├── DepartmentService.java
 │   │   ├── EmployeeService.java
+│   │   ├── SalaryService.java
 │   │   ├── Permission.java
 │   │   ├── PermissionGuard.java
 │   │   └── impl/
@@ -229,11 +232,13 @@ salary-system/
 │   ├── run-console.ps1
 │   ├── test-console.ps1
 │   ├── test-self-service.ps1
+│   ├── generate_salary_seed.py
 │   └── jdk-common.ps1
 ├── tests/
 │   ├── com/salary/console/EmployeeJdbcTestMain.java
 │   ├── com/salary/console/SalaryJdbcTestMain.java
 │   ├── com/salary/console/EmployeeSelfServiceTestMain.java
+│   ├── com/salary/console/SalarySelfServiceTestMain.java
 │   ├── com/salary/console/ValidatorTestMain.java
 │   └── com/salary/console/TestSupport.java
 ├── test/
@@ -304,10 +309,12 @@ Seed data:
 6 departments
 13 employees
 4 users
-39 salary records
+736 salary records
 ```
 
 > `sql/init.sql` drops and recreates the four tables. Only run it against a local or test database.
+>
+> This version adds `leave_date` and continuous monthly salary history. If your local database is from an earlier version, re-run `init.sql` to update the schema; this resets data, so back up first.
 
 ### 7.3 Verify
 
@@ -328,7 +335,7 @@ Expected:
 6
 13
 4
-39
+736
 ```
 
 ---
@@ -515,8 +522,11 @@ and confirm `src` is marked as Sources Root.
 
 ```text
 1. Record and Save Salary
-2. Calculate Salary
-3. Find by Employee / Month
+2. Find by Employee / Month
+3. Employee salary history
+4. Edit Salary
+5. Delete Salary
+6. Calculate Salary
 0. Exit
 ```
 
@@ -608,7 +618,7 @@ Validation failures become localized `ValidationException` messages.
 Result:
 
 ```text
-Validator and localization: 509 checks passed.
+Validator and localization: 545 checks passed.
 ```
 
 ### 14.2 JDBC tests
@@ -622,8 +632,8 @@ Create a dedicated test database whose name starts with `salary_console_test_`, 
 Result:
 
 ```text
-Salary JDBC: 23 checks passed.
-Employee/department JDBC: 50 checks passed.
+Salary JDBC: 32 checks passed.
+Employee/department JDBC: 53 checks passed.
 ```
 
 The employee test clears business data before running and drops the test salary table at the end. Use a dedicated database only.
@@ -638,6 +648,7 @@ Result:
 
 ```text
 Employee self-service and boundaries: 82 checks passed.
+Salary self-service: 21 checks passed.
 ```
 
 ### 14.4 White-box self-check
@@ -660,10 +671,11 @@ Result:
 
 | Suite | Checks |
 | --- | ---: |
-| Validation / localization | 509 |
-| Salary JDBC | 23 |
-| Employee/department JDBC | 50 |
+| Validation / localization | 545 |
+| Salary JDBC | 32 |
+| Employee/department JDBC | 53 |
 | Employee self-service | 82 |
+| Salary self-service | 21 |
 | Login/permission self-check | 71 |
 
 ---
@@ -848,10 +860,11 @@ git push origin main --tags
 Final test baseline:
 
 ```text
-Validator and localization: 509 checks passed.
-Salary JDBC: 23 checks passed.
-Employee/department JDBC: 50 checks passed.
+Validator and localization: 545 checks passed.
+Salary JDBC: 32 checks passed.
+Employee/department JDBC: 53 checks passed.
 Employee self-service and boundaries: 82 checks passed.
+Salary self-service: 21 checks passed.
 SelfCheck: 71 passed, 0 failed.
 ```
 
@@ -861,7 +874,7 @@ Current database seed:
 6 departments
 13 employees
 4 users
-39 salary records
+736 salary records
 ```
 
 ---

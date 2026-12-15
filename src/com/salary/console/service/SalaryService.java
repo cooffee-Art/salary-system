@@ -63,6 +63,11 @@ public final class SalaryService {
         });
     }
 
+    /** 兼容“我的薪资”服务接口：只按当前会话绑定员工查询本人某月薪资。 */
+    public SalaryRecord findOwnSalary(Session session, String month) {
+        return myFind(session, month);
+    }
+
     /** 管理员：按员工 + 月份查询单条记录；不存在抛 {@code salary.notFound}。 */
     public SalaryRecord find(Session session, int empId, String month) {
         EmployeeService.requireAdmin(session);
