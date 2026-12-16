@@ -1,6 +1,7 @@
 package com.salary.console;
 
 import com.salary.console.config.DatabaseConfig;
+import com.salary.console.dao.EmployeeDao;
 import com.salary.console.db.DatabaseManager;
 import com.salary.console.db.JdbcOperations;
 import com.salary.console.model.*;
@@ -57,6 +58,15 @@ public final class EmployeeJdbcTestMain {
 
         Employee first = employees.create(ADMIN, employee(development));
         check(first.id() > 0 && first.deptName().equals("Development"), "generated ID and join");
+        check(employees.existsByEmpNo(ADMIN, first.empNo()), "existsByEmpNo finds existing empNo");
+        check(!employees.existsByEmpNo(ADMIN, "E999"), "existsByEmpNo ignores missing empNo");
+        fails("employee.empNo.duplicate", () -> {
+            try (Connection connection = database.getConnection()) {
+                new EmployeeDao().insert(connection, first);
+            } catch (SQLException exception) {
+                throw new RuntimeException(exception);
+            }
+        });
         check(employees.find(ADMIN, first.id()).email().equals(first.email()), "read persistence");
         Employee other = employee(finance);
         fails("employee.duplicate", () -> employees.create(ADMIN, change(other, first.empNo(), other.email(), other.phone(), finance)));

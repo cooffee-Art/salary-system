@@ -2,9 +2,11 @@ package com.salary.console.dao;
 
 import com.salary.console.model.Employee;
 import com.salary.console.model.EmployeePage;
+import com.salary.console.validation.ValidationException;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** 所有用户输入都通过 PreparedStatement 绑定；连接及事务归 Service 管理。 */
 public final class EmployeeDao {
@@ -59,6 +61,23 @@ public final class EmployeeDao {
         }
     }
 
+    /** 新增/修改前快速检查工号是否已存在；excludedId=当前员工用于修改时排除自己。 */
+    public boolean existsByEmpNo(Connection connection, String empNo, int excludedId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT COUNT(1) FROM sys_employee WHERE emp_no=? AND id<>?")) {
+            statement.setString(1, empNo);
+            statement.setInt(2, excludedId);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getLong(1) > 0;
+            }
+        }
+    }
+
+    public boolean existsByEmpNo(Connection connection, String empNo) throws SQLException {
+        return existsByEmpNo(connection, empNo, 0);
+    }
+
     public int insert(Connection connection, Employee employee) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("INSERT INTO sys_employee "
                 + "(emp_no,name,gender,email,phone,dept_id,hire_date,leave_date,status) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -69,6 +88,18 @@ public final class EmployeeDao {
                 if (keys.next()) return keys.getInt(1);
                 throw new SQLException("Generated employee ID missing");
             }
+        } catch (SQLIntegrityConstraintViolationException exception) {
+            if (Boolean.getBoolean("salary.db.debug")) {
+                exception.printStackTrace();
+            }
+            String message = exception.getMessage() == null
+                    ? "" : exception.getMessage().toLowerCase(Locale.ROOT);
+            if (exception.getErrorCode() == 1062 && message.contains("uk_emp_no")) {
+                ValidationException error = new ValidationException("employee.empNo.duplicate");
+                error.initCause(exception);
+                throw error;
+            }
+            throw exception;
         }
     }
 

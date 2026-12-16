@@ -124,7 +124,7 @@ public final class EmployeeSelfServiceTestMain {
         check(employees.search(new Session("admin", Role.ADMIN, null), "", null, 1, 100).total() == before,
                 "blank department console input saves nothing");
         String longNumber = console(database, employees, auth,
-                "1\nadmin\nAdmin@123\n1\n2\n" + "x".repeat(21) + "\n0\n0\n");
+                "1\nadmin\nAdmin@123\n1\n2\n" + "x".repeat(21) + "\n0\n0\n0\n");
         check(longNumber.contains("Employee number must not exceed 20 characters."), "long console input has translated field name");
         check(employees.search(new Session("admin", Role.ADMIN, null), "", null, 1, 100).total() == before,
                 "long console input saves nothing");

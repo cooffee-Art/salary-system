@@ -30,6 +30,18 @@ public final class EmployeeService {
         return jdbc.transaction(connection -> requireEmployee(connection, id, false));
     }
 
+    /** 控制台前置校验：工号已存在时立即提示，不必继续录入姓名等字段。 */
+    public boolean existsByEmpNo(Session session, String empNo) {
+        return existsByEmpNo(session, empNo, 0);
+    }
+
+    /** 修改员工时排除当前记录，避免“保存自己原工号”被误判为重复。 */
+    public boolean existsByEmpNo(Session session, String empNo, int excludedId) {
+        requireAdmin(session);
+        String normalized = Validator.empNo(empNo);
+        return jdbc.transaction(connection -> employees.existsByEmpNo(connection, normalized, excludedId));
+    }
+
     /** 自助查询只使用登录会话中的员工绑定，不接收外部员工 ID。 */
     public Employee findOwnProfile(Session session) {
         if (!PermissionGuard.isAllowed(session, Permission.VIEW_OWN_PROFILE)) {

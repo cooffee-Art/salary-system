@@ -71,7 +71,14 @@ public record DatabaseConfig(String url, String user, String password) {
     }
 
     public boolean usesPlaceholderPassword() {
-        return password == null || password.isBlank() || "your_mysql_password".equals(password);
+        if (password == null || password.isBlank()) {
+            return true;
+        }
+        String normalized = password.trim().toLowerCase(java.util.Locale.ROOT);
+        return "your_mysql_password".equals(normalized)
+                || "replace_with_your_local_password".equals(normalized)
+                || "change_me".equals(normalized)
+                || "changeme".equals(normalized);
     }
 
     private static String value(String environment, String legacyEnvironment,

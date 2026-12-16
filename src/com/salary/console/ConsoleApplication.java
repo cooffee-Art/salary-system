@@ -28,6 +28,7 @@ public final class ConsoleApplication {
     private final EmployeeMenu employeeMenu;
     private final SalaryMenu salaryMenu;
     private final ReportMenu reportMenu;
+    private String startupWarningKey;
     private boolean running = true;
 
     public ConsoleApplication(InputReader input, AuthService authService) {
@@ -47,10 +48,20 @@ public final class ConsoleApplication {
         this.reportMenu = reportMenu;
     }
 
+    /** 在语言选择完成后显示启动提示，确保提示跟随当前语言。 */
+    public ConsoleApplication setStartupWarning(String key) {
+        this.startupWarningKey = key;
+        return this;
+    }
+
     public void run() {
         if (!chooseLanguage()) {
             System.out.println(I18n.get("common.goodbye"));
             return;
+        }
+
+        if (startupWarningKey != null) {
+            System.out.println(I18n.get(startupWarningKey));
         }
 
         while (running) {

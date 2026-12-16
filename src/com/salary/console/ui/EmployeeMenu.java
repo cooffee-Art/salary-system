@@ -66,7 +66,9 @@ public final class EmployeeMenu {
     }
 
     private void create(Session session) {
-        Employee saved = employees.create(session, readEmployee(session));
+        Employee request = readEmployee(session, 0);
+        if (request == null) return;
+        Employee saved = employees.create(session, request);
         System.out.println(I18n.get("employee.created", saved.id()));
     }
 
@@ -74,7 +76,9 @@ public final class EmployeeMenu {
         int id = Validator.positiveId(input.readLine("employee.idPrompt"));
         showEmployee(employees.find(session, id));
         System.out.println(I18n.get("employee.replaceHint"));
-        employees.update(session, id, readEmployee(session));
+        Employee request = readEmployee(session, id);
+        if (request == null) return;
+        employees.update(session, id, request);
         System.out.println(I18n.get("employee.updated"));
     }
 
@@ -86,8 +90,9 @@ public final class EmployeeMenu {
         System.out.println(I18n.get(retired ? "employee.retired" : "employee.deleted"));
     }
 
-    private Employee readEmployee(Session session) {
-        String empNo = Validator.empNo(input.readLine("employee.empNoPrompt"));
+    private Employee readEmployee(Session session, int excludedId) {
+        String empNo = readEmpNo(session, excludedId);
+        if (empNo == null) return null;
         String name = Validator.name(input.readLine("employee.namePrompt"));
         int gender = input.readInt("employee.genderPrompt", 0, 2);
         String email = Validator.email(input.readLine("employee.emailPrompt"));
@@ -99,6 +104,30 @@ public final class EmployeeMenu {
         int status = input.readInt("employee.statusPrompt", 0, 1);
         return new Employee(0, empNo, name, gender == 0 ? null : gender == 1 ? "M" : "F",
                 email, phone, department, hireDate, leaveDate, status, null);
+    }
+
+    /** 工号输入后立即查重；输入 0 返回上级菜单，避免重复输入陷入死循环。 */
+    private String readEmpNo(Session session, int excludedId) {
+        while (true) {
+            String raw = input.readLine("employee.empNoPrompt");
+            if ("0".equals(raw)) {
+                System.out.println(I18n.get("employee.empNo.cancelled"));
+                return null;
+            }
+            String empNo;
+            try {
+                empNo = Validator.empNo(raw);
+            } catch (ValidationException exception) {
+                printValidation(exception);
+                continue;
+            }
+            if (employees.existsByEmpNo(session, empNo, excludedId)) {
+                System.out.println(I18n.get("employee.empNo.duplicate", empNo));
+                System.out.println(I18n.get("employee.empNo.promptAgain"));
+                continue;
+            }
+            return empNo;
+        }
     }
 
     private void showEmployee(Employee employee) {
@@ -155,12 +184,14 @@ public final class EmployeeMenu {
 
     private void execute(Runnable action) {
         try { action.run(); }
-        catch (ValidationException exception) {
-            Object[] arguments = exception.arguments();
-            // 字段名本身也是 key，要随当前语言翻译。
-            for (int index = 0; index < arguments.length; index++)
-                if (arguments[index] instanceof String key) arguments[index] = I18n.get(key);
-            System.out.println(I18n.get(exception.key(), arguments));
-        }
+        catch (ValidationException exception) { printValidation(exception); }
+    }
+
+    private void printValidation(ValidationException exception) {
+        Object[] arguments = exception.arguments();
+        // 字段名本身也是 key，要随当前语言翻译。
+        for (int index = 0; index < arguments.length; index++)
+            if (arguments[index] instanceof String key) arguments[index] = I18n.get(key);
+        System.out.println(I18n.get(exception.key(), arguments));
     }
 }

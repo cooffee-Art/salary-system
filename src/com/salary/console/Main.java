@@ -8,6 +8,7 @@ import com.salary.console.service.AuthServiceFactory;
 import com.salary.console.service.DepartmentService;
 import com.salary.console.service.EmployeeService;
 import com.salary.console.service.SalaryService;
+import com.salary.console.service.impl.InMemoryAuthService;
 import com.salary.console.ui.EmployeeMenu;
 import com.salary.console.ui.EndOfInputException;
 import com.salary.console.ui.InputReader;
@@ -32,23 +33,26 @@ public final class Main {
     public static void main(String[] args) {
         try (Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
             InputReader input = new InputReader(scanner);
-            DatabaseManager database = new DatabaseManager(DatabaseConfig.load());
+            DatabaseConfig config = DatabaseConfig.load();
+            boolean databaseConfigured = !config.usesPlaceholderPassword();
+            DatabaseManager database = new DatabaseManager(config);
+            boolean databaseAvailable = databaseConfigured && database.isAvailable();
             EmployeeMenu employees = new EmployeeMenu(
                     input,
                     new EmployeeService(database),
                     new DepartmentService(database)
             );
-            SalaryDao salaryDao = database.isAvailable() ? new SalaryDao(database) : null;
-            SalaryService salaryService = database.isAvailable() ? new SalaryService(database) : null;
+            SalaryDao salaryDao = databaseAvailable ? new SalaryDao(database) : null;
+            SalaryService salaryService = databaseAvailable ? new SalaryService(database) : null;
             SalaryMenu salaryMenu = new SalaryMenu(input, salaryService);
             ReportMenu reportMenu = salaryDao == null ? null : new ReportMenu(input, salaryDao);
             new ConsoleApplication(
                     input,
-                    AuthServiceFactory.create(database),
+                    databaseConfigured ? AuthServiceFactory.create(database) : new InMemoryAuthService(),
                     employees,
                     salaryMenu,
                     reportMenu
-            ).run();
+            ).setStartupWarning(databaseConfigured ? null : "db.passwordMissing").run();
         } catch (EndOfInputException exception) {
             System.out.println(I18n.get("common.goodbye"));
         } catch (IllegalStateException exception) {
