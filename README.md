@@ -46,7 +46,7 @@
 
 > 项目中不应出现 `spring-boot`、`spring-web`、`vue` 等依赖。
 >
-> 评审时可执行 `grep -ri "spring" src/` 检查，结果应为空。
+> 评审时可执行 `grep -RniE "spring-boot|springframework|org\.springframework|vue" src resources sql scripts` 检查，结果应为空。
 
 ---
 
@@ -54,7 +54,7 @@
 
 | 软件 | 版本要求 |
 | --- | --- |
-| JDK | 17 或 21（推荐 21 LTS） |
+| JDK | 17 / 21 / 25（推荐 21 LTS；已验证 25） |
 | MySQL | 8.0+ |
 | MySQL Connector/J | 8.4.0（放在 `lib/`） |
 | 终端 | Windows PowerShell / macOS Terminal / Linux Shell |
@@ -73,7 +73,8 @@ mysql --version
 如果 `javac -version` 没有输出、直接崩溃，或脚本提示 `Compilation failed` 但看不到编译器错误，通常是 Windows 的 Oracle `javapath` 启动器损坏。请把 `JAVA_HOME` 指向真实 JDK，例如：
 
 ```powershell
-$env:JAVA_HOME = "C:\Javas\Java\jdk-25.0.4.1"
+# 以本机安装路径为准；JDK 17/21/25 均可
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 javac -version
 ```
@@ -86,6 +87,10 @@ javac -version
 
 ```text
 salary-system/
+├── .gitignore                        # 忽略密码配置、驱动 JAR、构建产物和 IDE 文件
+├── README.md                         # 中文说明
+├── README_EN.md                      # 英文说明
+├── database.properties.example       # 本地数据库配置模板
 ├── src/com/salary/console/
 │   ├── Main.java                     # 程序入口
 │   ├── ConsoleApplication.java       # 语言选择/登录/主菜单循环
@@ -95,6 +100,7 @@ salary-system/
 │   │   ├── DatabaseManager.java      # 连接管理与可用性探测
 │   │   └── JdbcOperations.java       # 事务、异常转换
 │   ├── dao/                          # Employee/Department/User/Salary JDBC DAO
+│   ├── i18n/I18n.java                # ResourceBundle 封装
 │   ├── model/                        # Employee/Department/Session/Role
 │   ├── salary/
 │   │   ├── model/SalaryRecord.java
@@ -112,16 +118,26 @@ salary-system/
 ├── scripts/
 │   ├── run-console.ps1               # 编译并启动
 │   ├── test-console.ps1              # 校验/薪资/员工 JDBC 回归
-│   └── test-self-service.ps1         # 我的信息/我的薪资自助查询回归
+│   ├── test-self-service.ps1         # 我的信息/我的薪资自助查询回归
+│   ├── generate_salary_seed.py       # 连续月度薪资种子生成脚本
+│   └── jdk-common.ps1                # 自动查找可用 JDK
 ├── tests/                            # 员工/薪资/自助查询 JDBC 测试
 ├── test/SelfCheck.java               # 登录/权限/哈希白盒自检
+├── docs/
+│   ├── console-employee.md           # 员工模块交付与复现说明
+│   ├── console-self-service.md       # 自助查询交付与复现说明
+│   ├── db-design.md                  # 数据库设计与约束说明
+│   └── test/                         # 控制台测试用例、报告与证据
 ├── lib/
-│   └── mysql-connector-j-8.4.0.jar   # JDBC 驱动（本地放入，不提交）
+│   ├── README.md                     # JDBC 驱动下载说明
+│   └── mysql-connector-j-8.4.0.jar   # 本地放入，不提交（8.4+ 可用）
 ├── out/                              # 编译输出（git 忽略）
-└── README.md
+└── .idea/                            # 本地 IDE 配置（git 忽略）
 ```
 
-> `sql/init.sql` 是唯一的数据库初始化脚本；员工/部门、JDBC 登录、薪资入库、部门报表、我的信息/我的薪资均已接入。
+> `sql/init.sql` 是唯一的数据库初始化脚本；员工/部门、JDBC 登录、薪资入库/历史/增删改查、部门报表、我的信息/我的薪资均已接入。
+>
+> `database-local.properties`、`lib/*.jar`、`out/`、`test-out/`、`.idea/` 均为本地文件，不提交 Git。
 
 ---
 
@@ -142,6 +158,14 @@ brew services start mysql
 ### 5.2 执行初始化脚本
 
 在项目根目录执行：
+
+Windows PowerShell（`<` 重定向必须交给 `cmd`）：
+
+```powershell
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql"
+```
+
+macOS / Linux：
 
 ```bash
 mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql
@@ -168,19 +192,22 @@ salary_db
 >
 > 本版本新增 `leave_date` 字段与连续月度薪资历史；如果本地还是旧库，需要重新执行 `init.sql` 升级表结构（会重置数据，请先备份）。
 >
+> `sql/init.sql` 中 `sys_employee` 已有 `UNIQUE KEY uk_emp_no (emp_no)`。若旧库没有该唯一索引，先去重并备份后执行：`ALTER TABLE sys_employee ADD UNIQUE KEY uk_emp_no (emp_no);`
+>
 > 不要直接对包含正式数据的数据库执行。
 
 ### 5.3 默认账号
 
-| 角色 | 用户名 | 密码 |
-| --- | --- | --- |
-| 管理员 | `admin` | `Admin@123` |
+| 角色 | 用户名 | 密码 | 绑定员工 |
+| --- | --- | --- | --- |
+| 管理员 | `admin` | `Admin@123` | 无 |
+| 普通员工 | `employee` | `User@123` | E002 李娜 |
+| 普通员工 | `zhangwei` | `Employee@1` | E001 张伟 |
+| 普通员工（离职示例） | `machao` | `Employee@1` | E012 马超 |
 
-> 控制台骨架还内置 `employee / User@123` 用于测试普通员工菜单；接入 JDBC 登录后以 `sys_user` 表为准。
+> 以上账号与 `sql/init.sql` 的 `sys_user` 数据一致；密码以 PBKDF2 哈希保存，不能从数据库还原明文。
 >
-> 普通员工账号由管理员在系统内创建。
->
-> 首次登录后建议修改默认密码。
+> 首次部署后建议修改默认密码；普通员工账号由管理员维护。
 
 ---
 
@@ -198,8 +225,11 @@ salary_db
 
 没有设置 `-Dsalary.db.config` 时，程序会从当前工作目录向上查找 `database-local.properties` / `database.properties`，因此 IDEA 直接运行 `com.salary.console.Main` 也能自动加载项目根目录的本地配置。
 
-不提供任何配置时默认 localhost:3306/salary_db、root、空密码。
-完整的表结构、约束和测试数据统一由 `sql/init.sql` 提供；员工/部门模块、登录权限和薪资计算均已接入。
+不提供任何配置时默认 localhost:3306/salary_db、root、空密码；启动时检测到空密码或占位符会自动提示，不会静默尝试连接数据库。
+
+**安全约定：** 禁止提交真实密码、`database-local.properties`、`.local/` 或 `lib/*.jar`；`lib/mysql-connector-j-8.4.0.jar` 由成员自行下载放入 `lib/`。忽略规则见 `.gitignore`。
+
+完整的表结构、约束和测试数据统一由 `sql/init.sql` 提供；员工/部门模块、登录权限、薪资历史和报表均已接入。
 配置、建表、校验规则与交接说明详见 [员工模块文档](docs/console-employee.md)。
 
 ---
@@ -276,14 +306,24 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
 结果：
 
 ```text
-Validator and localization: 545 checks passed.
+Validator and localization: 557 checks passed.
 ```
 
 覆盖：邮箱/手机号/密码正则、边界值、中英文 key 完整性、双语文案可读性。
 
 #### JDBC 集成测试
 
-先准备名称以 `salary_console_test_` 开头的独立测试库，并导入 `sql/init.sql`，然后：
+先准备名称以 `salary_console_test_` 开头的独立测试库。`sql/init.sql` 内固定写入 `salary_db`，不要直接在正式库执行；复制替换库名后导入：
+
+```powershell
+$testDb = "salary_console_test_review"
+$sql = (Get-Content sql\init.sql -Raw -Encoding UTF8) -replace "salary_db", $testDb
+$tmp = Join-Path $env:TEMP "init-test.sql"
+[System.IO.File]::WriteAllText($tmp, $sql, (New-Object System.Text.UTF8Encoding($false)))
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < `"$tmp`""
+```
+
+然后创建 `.local\console-test.properties`（`.local/` 已被 Git 忽略），把 `db.url` 指向该测试库，再执行：
 
 ```powershell
 .\scripts\test-console.ps1 -DatabaseProperties .local/console-test.properties
@@ -293,14 +333,14 @@ Validator and localization: 545 checks passed.
 
 ```text
 Salary JDBC: 32 checks passed.
-Employee/department JDBC: 53 checks passed.
+Employee/department JDBC: 56 checks passed.
 ```
 
 覆盖：薪资入库、按员工历史查询、同月唯一、修改/删除、部门月度报表、部门/员工 CRUD、分页、外键、离职保留、SQL 注入、权限拦截。
 
 #### 员工自助查询测试
 
-先准备一个导入 `sql/init.sql` 的独立测试库，再执行：
+先准备一个导入最新 `sql/init.sql` 的独立 `salary_console_test_*` 测试库（按上一节方式复制替换库名，使用另一个测试库更稳妥），再执行：
 
 ```powershell
 .\scripts\test-self-service.ps1 -DatabaseProperties .local/self-test.properties
@@ -415,7 +455,7 @@ resources/messages_en.properties
 menu.employee=员工管理
 menu.salary=薪资管理
 validation.email.invalid=邮箱格式不正确
-validation.phone.invalid=手机号必须是 11 位，且以 1 开头
+validation.phone.invalid=手机号必须是 11 位，且以 1 开头、第二位为 3-9
 validation.password.weak=密码至少 8 位，且包含大小写字母、数字和特殊字符
 ```
 
@@ -424,7 +464,7 @@ validation.password.weak=密码至少 8 位，且包含大小写字母、数字�
 menu.employee=Employee Management
 menu.salary=Salary Management
 validation.email.invalid=Invalid email format
-validation.phone.invalid=Phone number must be 11 digits and start with 1
+validation.phone.invalid=Phone number must be 11 digits, start with 1, and have 3-9 as the second digit
 validation.password.weak=Password must be at least 8 characters and include upper/lowercase letters, a digit and a special character
 ```
 
@@ -460,9 +500,10 @@ I18n.setLocale(Locale.ENGLISH);
 | 字段 | 规则 |
 | --- | --- |
 | 邮箱 | 必须符合 `^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$` |
-| 手机号 | 必须符合 `^1[3-9]\d{9}$`，共 11 位 |
+| 手机号 | 必须符合 `^1[3-9]\d{9}$`：11 位，以 1 开头，第二位为 3-9 |
 | 密码 | 至少 8 位，包含大写、小写、数字、特殊字符 |
 | 用户名 | 4–20 位字母、数字或下划线，唯一 |
+| 金额 | 使用 `BigDecimal`，非负并保留两位小数 |
 | 基本工资 | 非负，最多两位小数 |
 | 奖金 / 扣款 | 非负，扣款不能大于基本工资 + 奖金 |
 | 必填项 | 姓名、部门、邮箱、手机号不能为空 |
@@ -474,7 +515,7 @@ I18n.setLocale(Locale.ENGLISH);
 | V-01 | 邮箱 `zhangsan@example.com` | 通过 |
 | V-02 | 邮箱 `zhangsan@` | 失败：邮箱格式不正确 |
 | V-03 | 手机号 `13800138000` | 通过 |
-| V-04 | 手机号 `1380013800` | 失败：手机号必须是 11 位 |
+| V-04 | 手机号 `1380013800` | 失败：手机号必须为 11 位，以 1 开头，第二位为 3-9 |
 | V-05 | 密码 `Admin@123` | 通过 |
 | V-06 | 密码 `123456` | 失败：密码强度不足 |
 | V-07 | 密码 `abcdefgh` | 失败：缺少大写、数字、特殊字符 |
@@ -482,6 +523,8 @@ I18n.setLocale(Locale.ENGLISH);
 | V-09 | 基本工资 `-100` | 失败：金额不能为负 |
 | V-10 | 扣款大于基本工资 + 奖金 | 失败：扣款超额 |
 | V-11 | 姓名为空 | 失败：姓名不能为空 |
+| V-12 | 新增员工工号 `E001`（已存在） | 立即提示工号已存在并重新输入，不进入姓名输入 |
+| V-13 | 工号输入 `0` | 取消新增/修改并返回上级菜单 |
 
 ### 黑白盒测试建议
 
@@ -501,8 +544,8 @@ I18n.setLocale(Locale.ENGLISH);
 
 先执行：
 
-```bash
-mysql -uroot -p < sql/init.sql
+```powershell
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql"
 ```
 
 ### 12.3 `No suitable driver found for jdbc:mysql://...`
@@ -694,10 +737,10 @@ docs: 更新 README 与数据库脚本
 
 | 成员角色 | 姓名 | 核心模块 | 具体职责 |
 | :--- | :--- | :--- | :--- |
-| **组长（架构/本地化）** | Charles | 系统架构<br>双语本地化 | 1. 设计整体控制台程序架构与主菜单循环。<br>2. 实现中英文语言包（`ResourceBundle`），处理全局语言切换。<br>3. 负责 Git 版本控制、代码合并与最终审查。 |
-| **后端开发（核心业务）** | Ming | 员工管理<br>数据验证 | 1. 编写员工与部门控制台交互逻辑（`Scanner` 输入）。<br>2. 实现数据验证类（正则校验邮箱、手机号、密码复杂度）。<br>3. 使用原生 JDBC 将合法数据持久化到 MySQL。 |
-| **业务逻辑（计算引擎）** | Leo | 薪资计算<br>报表格式化 | 1. 编写薪资计算引擎（基本工资、考勤扣款、奖金等）。<br>2. 使用 `String.format` 输出可读性高的工资条。<br>3. 处理空指针、计算溢出等业务异常。 |
-| **数据库与测试（DBA/QA）** | Lucas | 数据库设计<br>权限与测试 | 1. 设计 MySQL 表结构，输出一键初始化脚本 `sql/init.sql`。<br>2. 编写控制台登录与角色权限拦截（管理员/普通员工）。<br>3. 执行黑盒测试，验证数据校验与双语切换。 |
+| **组长（架构/本地化）** | Charles | 系统架构<br>双语<br>Git 与进度 | 1. 设计控制台架构与主菜单循环。<br>2. 实现中英文语言包与运行时切换。<br>3. 负责 Git 分支合并、代码审查和每周进度汇总。 |
+| **后端开发（核心业务）** | Ming | 员工/部门管理<br>数据验证 | 1. 编写员工与部门控制台 CRUD 交互。<br>2. 实现邮箱、手机号、密码、工号、日期等校验。<br>3. 使用原生 JDBC 持久化，并实现普通员工“我的信息”自助查询。 |
+| **业务逻辑（计算引擎）** | Leo | 薪资计算<br>薪资持久化<br>报表 | 1. 编写薪资计算引擎和工资条格式化。<br>2. 实现薪资入库、连续月度历史、修改/删除与部门月度报表。 |
+| **数据库与测试（DBA/QA）** | Lucas | 数据库设计<br>登录权限<br>测试 | 1. 设计表结构、外键、唯一约束并维护 `sql/init.sql`。<br>2. 实现 JDBC 登录、角色权限与 `Session.empId` 身份绑定。<br>3. 执行员工/薪资/自服务的黑盒与 JDBC 回归测试。 |
 
 ---
 
@@ -715,6 +758,8 @@ docs: 更新 README 与数据库脚本
 - [x] 普通员工只能查看“我的信息/我的薪资”
 - [x] 管理员/普通员工权限区分
 - [x] `README.md` 中的命令可直接运行
+- [ ] 每周进度记录已提交（使用第 17 节模板，并附 commit/PR/测试证据）
+- [ ] 第 15 周完成度达到 80%（以真实周报、commit/PR 和测试记录为准）
 
 ---
 
@@ -722,20 +767,21 @@ docs: 更新 README 与数据库脚本
 
 | 模块 | 负责人 | 状态 | 验证 |
 | --- | --- | --- | --- |
-| 控制台架构、双语 | Charles | ✅ 完成 | 菜单、语言切换、i18n key 完整性 |
-| 员工/部门 CRUD | Ming | ✅ 完成 | 53 条 JDBC 断言 |
-| 登录、Session.empId | Lucas | ✅ 完成 | 71 项白盒自检 |
+| 控制台架构、双语、Git 合并、代码审查、周进度 | Charles | ✅ 完成 | 菜单、语言切换、i18n key 完整性 |
+| 员工/部门 CRUD、数据验证、JDBC 持久化 | Ming | ✅ 完成 | 员工 JDBC 断言 |
+| 我的信息自助查询 | Ming | ✅ 完成 | 自助查询断言 |
+| 数据库设计、`init.sql`、登录与角色权限、`Session.empId` | Lucas | ✅ 完成 | 自检与 JDBC 登录测试 |
 | 薪资计算/工资条 | Leo | ✅ 完成 | 工资条中英文正常 |
-| 薪资入库/历史/改删/部门报表 | Leo | ✅ 完成 | 32 条薪资 JDBC 断言 |
-| 我的信息/我的薪资 | Ming + Lucas | ✅ 完成 | 82 + 21 条自助查询断言 |
-| 校验/双语回归 | 全组 | ✅ 完成 | 545 条断言 |
+| 薪资入库/历史/改删/部门报表 | Leo | ✅ 完成 | 薪资 JDBC 断言 |
+| 我的薪资身份绑定与测试、黑盒测试 | Lucas + Ming | ✅ 完成 | 自助查询与黑盒验证 |
+| 校验/双语回归 | 全组 | ✅ 完成 | 测试基线见下方 |
 
 最终测试基线：
 
 ```text
-Validator and localization: 545 checks passed.
+Validator and localization: 557 checks passed.
 Salary JDBC: 32 checks passed.
-Employee/department JDBC: 53 checks passed.
+Employee/department JDBC: 56 checks passed.
 Employee self-service and boundaries: 82 checks passed.
 Salary self-service: 21 checks passed.
 SelfCheck: 71 passed, 0 failed.
@@ -743,3 +789,20 @@ SelfCheck: 71 passed, 0 failed.
 
 当前 `main` 为最终控制台版本；旧版 Web 主分支归档在 `legacy/main-web`，不再开发。
 后续如需修改，从 `main` 创建 `hotfix/*` 或 `feature/*` 分支并走 PR。
+
+---
+
+## 17. 每周进度跟踪
+
+每周由 Charles 汇总并提交一次，成员填写本人工单/commit/PR/测试证据；不得只填写“完成”。
+
+| 周次 | 日期 | 成员 | 本周完成 | 证据（commit / PR / 测试） | 阻塞 | 下周计划 | 完成度 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| W__ | yyyy-MM-dd | 成员名 | 具体功能或文档 | commit hash / PR 链接 / 测试输出 | 无 / 具体阻塞 | 可验收的目标 | __% |
+| W15 | yyyy-MM-dd | 全员 | 控制台功能与回归 | commit / PR / 测试结果 | 无 / 具体阻塞 | 验收与修复 | 目标 ≥ 80% |
+
+验收要求：
+
+- 每周至少一条真实记录，并由 Charles 检查提交；
+- 第 15 周完成度以已完成验收项 / 总验收项计算，达到 80% 才进入最终验收；
+- 证据应能通过 Git 历史、PR 或测试输出复核。

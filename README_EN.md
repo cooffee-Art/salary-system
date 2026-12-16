@@ -34,6 +34,7 @@
 16. [Git Branches](#16-git-branches)
 17. [Team](#17-team)
 18. [Acceptance Status](#18-acceptance-status)
+19. [Weekly Progress Tracking](#19-weekly-progress-tracking)
 
 ---
 
@@ -103,13 +104,21 @@ Employee / department / salary / report / self-service operations
 
 `pom.xml` is intentionally absent. The project is not a Maven project.
 
+Review check:
+
+```bash
+grep -RniE "spring-boot|springframework|org\.springframework|vue" src resources sql scripts
+```
+
+The result must be empty.
+
 ---
 
 ## 4. Requirements
 
 | Software | Requirement |
 | --- | --- |
-| JDK | 17 or newer |
+| JDK | 17 / 21 / 25 (21 LTS recommended; 25 tested) |
 | MySQL | 8.0 or newer |
 | MySQL Connector/J | 8.4+; put the JAR in `lib/` |
 | Terminal | Windows PowerShell, macOS Terminal, or Linux shell |
@@ -143,8 +152,8 @@ The scripts in `scripts/` also try to locate a usable JDK automatically.
 # 1. Enter the project
 cd C:\path\to\salary-system
 
-# 2. Create the database and seed data
-mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql
+# 2. Create the database and seed data (Windows PowerShell: redirect through cmd)
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql"
 
 # 3. Create the local connection file
 Copy-Item database.properties.example database-local.properties
@@ -156,12 +165,12 @@ Copy-Item database.properties.example database-local.properties
 
 Default login after `sql/init.sql`:
 
-| Username | Password | Role |
-| --- | --- | --- |
-| `admin` | `Admin@123` | ADMIN |
-| `employee` | `User@123` | EMPLOYEE |
-| `zhangwei` | `Employee@1` | EMPLOYEE |
-| `machao` | `Employee@1` | EMPLOYEE |
+| Username | Password | Role | Bound employee |
+| --- | --- | --- | --- |
+| `admin` | `Admin@123` | ADMIN | none |
+| `employee` | `User@123` | EMPLOYEE | E002 Lina |
+| `zhangwei` | `Employee@1` | EMPLOYEE | E001 Zhang Wei |
+| `machao` | `Employee@1` | EMPLOYEE (former employee) | E012 Ma Chao |
 
 Passwords are stored as PBKDF2 hashes; they cannot be recovered from the database.
 
@@ -171,6 +180,7 @@ Passwords are stored as PBKDF2 hashes; they cannot be recovered from the databas
 
 ```text
 salary-system/
+├── .gitignore                        # Ignore local passwords, JARs, build output and IDE files
 ├── src/com/salary/console/
 │   ├── Main.java                     # Entry point
 │   ├── ConsoleApplication.java       # Language/login/main-menu loop
@@ -185,6 +195,8 @@ salary-system/
 │   │   ├── SalaryDao.java
 │   │   ├── UserDao.java
 │   │   └── UserRecord.java
+│   ├── i18n/
+│   │   └── I18n.java                 # ResourceBundle wrapper
 │   ├── model/
 │   │   ├── Department.java
 │   │   ├── Employee.java
@@ -244,6 +256,10 @@ salary-system/
 ├── test/
 │   └── SelfCheck.java
 ├── docs/
+│   ├── console-employee.md
+│   ├── console-self-service.md
+│   ├── db-design.md
+│   └── test/
 ├── lib/
 │   ├── README.md
 │   └── mysql-connector-j-9.7.0.jar   # Local only, ignored by Git
@@ -285,13 +301,19 @@ sudo systemctl start mysql
 From the project root:
 
 ```powershell
-mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql"
 ```
 
 Database name:
 
 ```text
 salary_db
+```
+
+`sql/init.sql` contains `UNIQUE KEY uk_emp_no (emp_no)`. If an old database lacks it, back up, remove duplicate employee numbers, then run:
+
+```sql
+ALTER TABLE sys_employee ADD UNIQUE KEY uk_emp_no (emp_no);
 ```
 
 Tables:
@@ -376,6 +398,8 @@ db.password=replace_with_your_local_password
 Copy it to `database-local.properties` and set the real password.
 
 `database-local.properties` is ignored by Git. Do not hardcode passwords in Java source files and do not commit them.
+
+If the password is empty or a placeholder, startup prints a localized warning and does not attempt a database connection. The ignore rules cover `database-local.properties`, `.local/`, `lib/*.jar`, `out/`, `test-out/`, and `.idea/`.
 
 ### How passwords work
 
@@ -595,12 +619,12 @@ Implemented by `com.salary.console.validation.Validator`.
 | Employee number | Required, max 20 characters |
 | Name | Required, max 50 characters |
 | Email | Required, valid email shape, max 100 characters |
-| Phone | 11 digits, starts with `13`–`19` |
+| Phone | Must match `^1[3-9]\d{9}$`: 11 digits, starts with 1, second digit 3-9 |
 | Department | Must exist |
 | Date | `yyyy-MM-dd`; cannot be in the future |
 | Password | At least 8 characters; upper, lower, digit, special character; no whitespace |
 | Username | 4–20 letters, digits, or underscores |
-| Amount | Non-negative `BigDecimal` |
+| Amount | Non-negative `BigDecimal`, rounded to two decimal places |
 | Deduction | Must not exceed base pay + bonus |
 
 Validation failures become localized `ValidationException` messages.
@@ -618,12 +642,22 @@ Validation failures become localized `ValidationException` messages.
 Result:
 
 ```text
-Validator and localization: 545 checks passed.
+Validator and localization: 557 checks passed.
 ```
 
 ### 14.2 JDBC tests
 
-Create a dedicated test database whose name starts with `salary_console_test_`, import `sql/init.sql`, create a local properties file, then run:
+Create a dedicated test database whose name starts with `salary_console_test_`. `sql/init.sql` hard-codes `salary_db`, so do not run it directly against the main database; copy and replace the database name first:
+
+```powershell
+$testDb = "salary_console_test_review"
+$sql = (Get-Content sql\init.sql -Raw -Encoding UTF8) -replace "salary_db", $testDb
+$tmp = Join-Path $env:TEMP "init-test.sql"
+[System.IO.File]::WriteAllText($tmp, $sql, (New-Object System.Text.UTF8Encoding($false)))
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < `"$tmp`""
+```
+
+Create `.local\console-test.properties` (ignored by Git) pointing to that test database, then run:
 
 ```powershell
 .\scripts\test-console.ps1 -DatabaseProperties .local\console-test.properties
@@ -633,7 +667,7 @@ Result:
 
 ```text
 Salary JDBC: 32 checks passed.
-Employee/department JDBC: 53 checks passed.
+Employee/department JDBC: 56 checks passed.
 ```
 
 The employee test clears business data before running and drops the test salary table at the end. Use a dedicated database only.
@@ -671,9 +705,9 @@ Result:
 
 | Suite | Checks |
 | --- | ---: |
-| Validation / localization | 545 |
+| Validation / localization | 557 |
 | Salary JDBC | 32 |
-| Employee/department JDBC | 53 |
+| Employee/department JDBC | 56 |
 | Employee self-service | 82 |
 | Salary self-service | 21 |
 | Login/permission self-check | 71 |
@@ -699,7 +733,7 @@ Get-ChildItem Env:DB_*
 Run:
 
 ```powershell
-mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql
+cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql"
 ```
 
 ### 15.3 `No suitable driver found`
@@ -738,7 +772,8 @@ javac -version
 If `javac -version` crashes, set `JAVA_HOME` to a real JDK:
 
 ```powershell
-$env:JAVA_HOME = "C:\Javas\Java\jdk-25.0.4.1"
+# Use the installed path on your machine; JDK 17/21/25 are supported
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 javac -version
 ```
@@ -835,10 +870,10 @@ git push origin main --tags
 
 | Role | Member | Responsibilities |
 | --- | --- | --- |
-| Lead / architecture / i18n | **Charles** | Console architecture, main loop, localization, Git integration, final review |
-| Employee module / validation | **Ming** | Employee and department menus, validation, CRUD, self-service profile |
-| Salary / reports | **Leo** | Salary calculation, persistence, payslip, department monthly report |
-| Database / authentication / QA | **Lucas** | MySQL schema, JDBC login, permissions, session binding, regression tests |
+| Lead / architecture / i18n / Git / weekly summary | **Charles** | Console architecture, main loop, bilingual i18n, Git merges, code review, weekly progress tracking |
+| Employee module / validation | **Ming** | Employee and department CRUD, validation, JDBC persistence, self-service “My Profile” |
+| Salary / reports | **Leo** | Salary calculation, payslip formatting, salary persistence/history/CRUD, department monthly report |
+| Database / authentication / QA | **Lucas** | MySQL schema and `init.sql`, JDBC login and role permissions, session identity binding, self-service testing and black-box testing |
 
 ---
 
@@ -856,13 +891,15 @@ git push origin main --tags
 - [x] Employee can only view their own profile and salary
 - [x] Admin and employee permissions are separated
 - [x] README commands are reproducible
+- [ ] Weekly progress records are committed (use the template in section 19)
+- [ ] Week 15 completeness reaches 80% (based on real reports, commits/PRs, and test evidence)
 
 Final test baseline:
 
 ```text
-Validator and localization: 545 checks passed.
+Validator and localization: 557 checks passed.
 Salary JDBC: 32 checks passed.
-Employee/department JDBC: 53 checks passed.
+Employee/department JDBC: 56 checks passed.
 Employee self-service and boundaries: 82 checks passed.
 Salary self-service: 21 checks passed.
 SelfCheck: 71 passed, 0 failed.
@@ -876,6 +913,24 @@ Current database seed:
 4 users
 736 salary records
 ```
+
+---
+
+## 19. Weekly Progress Tracking
+
+Charles summarizes the weekly record and commits it once per week. Each member must provide real commit/PR/test evidence; do not enter only “done”.
+
+| Week | Date | Member | Completed this week | Evidence (commit / PR / test) | Blockers | Next week | Completeness |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| W__ | yyyy-MM-dd | Member | Concrete feature or document | commit hash / PR link / test output | None / concrete blocker | Verifiable goal | __% |
+| W15 | yyyy-MM-dd | All members | Console features and regression | commit / PR / test result | None / concrete blocker | Acceptance and fixes | Target ≥ 80% |
+
+Acceptance requirements:
+
+- At least one real record per week, reviewed and committed by Charles;
+- Completion is measured as accepted items / total acceptance items;
+- Week 15 must reach at least 80% before final acceptance;
+- Evidence must be verifiable through Git history, PRs, or test output.
 
 ---
 

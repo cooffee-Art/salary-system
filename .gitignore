@@ -6,7 +6,6 @@
 out/
 test-out/
 target/
-test-out/
 *.class
 *.jar
 *.war
