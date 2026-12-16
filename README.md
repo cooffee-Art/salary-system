@@ -306,7 +306,8 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
 结果：
 
 ```text
-Validator and localization: 557 checks passed.
+Validator and localization: 578 checks passed.
+Bilingual startup: 12 checks passed.
 ```
 
 覆盖：邮箱/手机号/密码正则、边界值、中英文 key 完整性、双语文案可读性。
@@ -779,7 +780,8 @@ docs: 更新 README 与数据库脚本
 最终测试基线：
 
 ```text
-Validator and localization: 557 checks passed.
+Validator and localization: 578 checks passed.
+Bilingual startup: 12 checks passed.
 Salary JDBC: 32 checks passed.
 Employee/department JDBC: 56 checks passed.
 Employee self-service and boundaries: 82 checks passed.

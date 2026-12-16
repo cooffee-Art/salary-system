@@ -251,6 +251,7 @@ salary-system/
 │   ├── com/salary/console/SalaryJdbcTestMain.java
 │   ├── com/salary/console/EmployeeSelfServiceTestMain.java
 │   ├── com/salary/console/SalarySelfServiceTestMain.java
+│   ├── com/salary/console/BilingualStartupTestMain.java
 │   ├── com/salary/console/ValidatorTestMain.java
 │   └── com/salary/console/TestSupport.java
 ├── test/
@@ -509,6 +510,20 @@ and confirm `src` is marked as Sources Root.
 
 ## 11. Console Menus
 
+### Startup language selection
+
+```text
+==============================================================
+ Employee Salary Management System
+ 员工薪资管理系统
+==============================================================
+ 1. English
+ 2. 中文
+ 0. Exit / 退出
+==============================================================
+Please select / 请选择:
+```
+
 ### Admin main menu
 
 ```text
@@ -642,7 +657,8 @@ Validation failures become localized `ValidationException` messages.
 Result:
 
 ```text
-Validator and localization: 557 checks passed.
+Validator and localization: 578 checks passed.
+Bilingual startup: 12 checks passed.
 ```
 
 ### 14.2 JDBC tests
@@ -705,7 +721,8 @@ Result:
 
 | Suite | Checks |
 | --- | ---: |
-| Validation / localization | 557 |
+| Validation / localization | 578 |
+| Bilingual startup | 12 |
 | Salary JDBC | 32 |
 | Employee/department JDBC | 56 |
 | Employee self-service | 82 |
@@ -897,7 +914,8 @@ git push origin main --tags
 Final test baseline:
 
 ```text
-Validator and localization: 557 checks passed.
+Validator and localization: 578 checks passed.
+Bilingual startup: 12 checks passed.
 Salary JDBC: 32 checks passed.
 Employee/department JDBC: 56 checks passed.
 Employee self-service and boundaries: 82 checks passed.
