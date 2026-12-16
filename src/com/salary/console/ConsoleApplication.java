@@ -76,28 +76,39 @@ public final class ConsoleApplication {
     }
 
     private boolean chooseLanguage() {
-        MenuItem selected = new Menu(
-                "language.title",
-                List.of(
-                        new MenuItem("lang-en", "language.english", () -> {
-                        }),
-                        new MenuItem("lang-zh", "language.chinese", () -> {
-                        })
-                ),
-                input
-        ).select();
-
-        if (selected == null) {
-            return false;
+        while (true) {
+            printBilingualLanguageMenu();
+            String choice = input.readLine("startup.select");
+            switch (choice) {
+                case "0" -> {
+                    return false;
+                }
+                case "1" -> {
+                    I18n.setLocale(Locale.ENGLISH);
+                    System.out.println(I18n.get("language.changed"));
+                    return true;
+                }
+                case "2" -> {
+                    I18n.setLocale(Locale.SIMPLIFIED_CHINESE);
+                    System.out.println(I18n.get("language.changed"));
+                    return true;
+                }
+                default -> System.out.println(I18n.get("startup.invalid"));
+            }
         }
+    }
 
-        if ("lang-en".equals(selected.id())) {
-            I18n.setLocale(Locale.ENGLISH);
-        } else {
-            I18n.setLocale(Locale.SIMPLIFIED_CHINESE);
-        }
-        System.out.println(I18n.get("language.changed"));
-        return true;
+    /** 启动第一屏：中英文同时显示，不依赖当前 locale。 */
+    private void printBilingualLanguageMenu() {
+        String separator = "=".repeat(64);
+        System.out.println(separator);
+        System.out.println(" " + I18n.get("startup.title.en"));
+        System.out.println(" " + I18n.get("startup.title.zh"));
+        System.out.println(separator);
+        System.out.printf(" 1. %s%n", I18n.get("startup.english"));
+        System.out.printf(" 2. %s%n", I18n.get("startup.chinese"));
+        System.out.printf(" 0. %s%n", I18n.get("startup.exit"));
+        System.out.println(separator);
     }
 
     private Session login() {

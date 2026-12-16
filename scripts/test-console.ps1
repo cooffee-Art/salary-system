@@ -12,6 +12,8 @@ $sources = @(Get-ChildItem -Path src,tests -Recurse -Filter *.java | ForEach-Obj
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed. Use JDK 17 or later.' }
 & $java -cp 'out;resources;lib/*' com.salary.console.ValidatorTestMain
 if ($LASTEXITCODE -ne 0) { throw 'Validation/localization tests failed.' }
+& $java -cp 'out;resources;lib/*' com.salary.console.BilingualStartupTestMain
+if ($LASTEXITCODE -ne 0) { throw 'Bilingual startup tests failed.' }
 if ($DatabaseProperties) {
     # SalaryDao 测试必须先跑：EmployeeJdbcTestMain 结尾会 DROP sys_salary
     & $java "-Dsalary.db.config=$DatabaseProperties" -cp 'out;resources;lib/*' com.salary.console.SalaryJdbcTestMain
