@@ -27,13 +27,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class SelfCheck {
 
+    /** 累计通过项数；单项失败不中断，便于一次运行看到全部结果。 */
     private static final AtomicInteger PASSED = new AtomicInteger();
+    /** 累计失败项数；main 最后据此决定退出码。 */
     private static final AtomicInteger FAILED = new AtomicInteger();
+    /** 自检使用的数据库管理器，由 main 按本机配置创建。 */
     private static DatabaseManager DATABASE;
 
     private SelfCheck() {
     }
 
+    /** 依次执行六组白盒检查，最后打印通过/失败总数。 */
     public static void main(String[] args) throws Exception {
         System.out.println("==== 控制台版白盒自检 ====");
         DATABASE = new DatabaseManager(DatabaseConfig.load());
@@ -52,6 +56,7 @@ public final class SelfCheck {
         }
     }
 
+    /** 验证 PBKDF2 输出格式、正确/错误密码、篡改哈希和随机盐。 */
     private static void checkPasswordHasher() {
         System.out.println("[1] 密码哈希 PBKDF2");
         String hash = PasswordHasher.hash("Admin@123");
@@ -69,6 +74,7 @@ public final class SelfCheck {
         assertTrue("init.sql 中 employee 哈希可用", PasswordHasher.verify("User@123", seededEmployeeHash));
     }
 
+    /** 验证角色×权限矩阵，以及空会话和普通员工不能执行管理动作。 */
     private static void checkPermissionMatrix() {
         System.out.println("[2] 角色权限矩阵");
         Session admin = new Session("admin", Role.ADMIN, null);
@@ -85,6 +91,7 @@ public final class SelfCheck {
         assertTrue("未登录一律拒绝", !PermissionGuard.isAllowed((Session) null, Permission.VIEW_OWN_PROFILE));
     }
 
+    /** 验证中英文资源 key 一致、非空，且缺失 key 的 fallback 行为。 */
     private static void checkI18nKeys() {
         System.out.println("[3] 双语语言包完整性");
         String[] keys = {
@@ -113,6 +120,7 @@ public final class SelfCheck {
         I18n.setLocale(Locale.SIMPLIFIED_CHINESE);
     }
 
+    /** 直接调用 JDBC 认证，验证启用/禁用账号、错误密码和 Session.empId 绑定。 */
     private static void checkAuthAgainstDatabase() throws Exception {
         System.out.println("[4] JDBC 登录（sys_user）");
         boolean available = DATABASE.isAvailable();
@@ -160,6 +168,7 @@ public final class SelfCheck {
         }
     }
 
+    /** 用含单引号的用户名作为输入，确认 PreparedStatement 不让 SQL 注入成功。 */
     private static void checkSqlInjectionSafe() throws Exception {
         System.out.println("[5] SQL 注入防护");
         if (!DATABASE.isAvailable()) {
@@ -173,6 +182,7 @@ public final class SelfCheck {
                 auth.login("admin' --", "anything").isEmpty());
     }
 
+    /** 验证插入重复用户名会被唯一键拒绝；测试用户结束时清理。 */
     private static void checkUniqueUsername() throws Exception {
         System.out.println("[6] 用户名唯一键 uk_username");
         if (!DATABASE.isAvailable()) {
@@ -199,6 +209,7 @@ public final class SelfCheck {
         assertTrue("拒绝后 admin 仍只有 1 条", dao.countByUsername("admin") == 1);
     }
 
+    /** 插入一个 status=0 的临时用户，用于验证禁用账号不能登录。 */
     private static void insertDisabledUser(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO sys_user (username, password_hash, role, status) VALUES (?, ?, 'EMPLOYEE', 0)")) {
@@ -208,6 +219,7 @@ public final class SelfCheck {
         }
     }
 
+    /** 清理自检插入的 sys_user 记录，避免污染演示账号。 */
     private static void deleteUser(Connection connection, String username) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "DELETE FROM sys_user WHERE username = ?")) {
@@ -216,6 +228,7 @@ public final class SelfCheck {
         }
     }
 
+    /** 记录单项断言结果；不抛异常，让一次自检继续执行其它用例。 */
     private static void assertTrue(String name, boolean condition) {
         if (condition) {
             PASSED.incrementAndGet();

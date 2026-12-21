@@ -19,18 +19,26 @@ import java.util.Properties;
  */
 public record DatabaseConfig(String url, String user, String password) {
 
+    /** 默认连接串：无配置文件时使用本机 3306 的 salary_db。 */
     private static final String DEFAULT_URL =
             "jdbc:mysql://localhost:3306/salary_db"
                     + "?useUnicode=true&characterEncoding=UTF-8"
                     + "&serverTimezone=Asia/Shanghai"
                     + "&useSSL=false&allowPublicKeyRetrieval=true";
 
+    /**
+     * 读取本机配置。
+     *
+     * <p>顺序：环境变量 > 显式 -Dsalary.db.config > 从工作目录向上查找
+     * database-local.properties / database.properties > 默认值。</p>
+     */
     public static DatabaseConfig load() {
         Properties properties = new Properties();
         Path file = resolveConfigFile();
         if (file != null) {
             try {
                 String text = Files.readString(file, StandardCharsets.UTF_8);
+                // Windows 记事本/PowerShell 可能写入 UTF-8 BOM；不去掉会让第一个 key 失效。
                 if (text.startsWith("\uFEFF")) {
                     text = text.substring(1);
                 }
@@ -70,6 +78,12 @@ public record DatabaseConfig(String url, String user, String password) {
         return null;
     }
 
+    /**
+     * 判断密码是否仍为空或模板占位值。
+     *
+     * <p>Main 会在启动阶段用这个结果决定是否尝试连库；
+     * 避免用 "your_mysql_password" 之类占位值反复连接并掩盖真正配置问题。</p>
+     */
     public boolean usesPlaceholderPassword() {
         if (password == null || password.isBlank()) {
             return true;
@@ -81,6 +95,7 @@ public record DatabaseConfig(String url, String user, String password) {
                 || "changeme".equals(normalized);
     }
 
+    /** 按“环境变量 > 配置文件 > 默认值”的顺序取单个配置项。 */
     private static String value(String environment, String legacyEnvironment,
                                 Properties properties, String key, String fallback) {
         String value = System.getenv(environment);

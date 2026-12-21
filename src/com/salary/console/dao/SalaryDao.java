@@ -280,6 +280,7 @@ public final class SalaryDao {
     // 内部方法
     // ------------------------------------------------------------------
 
+    /** 将联表查询结果映射为 SalaryRecord；emp_id 是数据库主键，empId 是展示用工号。 */
     private SalaryRecord map(ResultSet result) throws SQLException {
         SalaryRecord record = new SalaryRecord();
         record.setId(result.getInt("id"));
@@ -294,22 +295,26 @@ public final class SalaryDao {
         return record;
     }
 
+    /** 将 uk_emp_month 冲突转为 salary.duplicate，并保留原始 SQLException 作为 cause。 */
     private ValidationException duplicateException(SQLException cause) {
         ValidationException error = new ValidationException("salary.duplicate");
         error.initCause(cause);
         return error;
     }
 
+    /** 将员工外键失败转为 salary.employeeNotFound。 */
     private ValidationException foreignKeyException(SQLException cause) {
         ValidationException error = new ValidationException("salary.employeeNotFound");
         error.initCause(cause);
         return error;
     }
 
+    /** JDBC 读出 null 金额时按 0 写入，确保数据库非空列约束不因空值失败。 */
     private BigDecimal zeroIfNull(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+    /** 防止误用无 Connection 的便捷方法：没有 DatabaseManager 时给出可操作的错误。 */
     private void requireDatabase() {
         if (database == null || jdbc == null) {
             throw new IllegalStateException(

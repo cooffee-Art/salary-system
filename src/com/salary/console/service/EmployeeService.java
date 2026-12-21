@@ -11,6 +11,15 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 
+/**
+ * 员工业务服务。
+ *
+ * <p>职责：管理员权限校验、数据验证、部门存在性/唯一性预检查、
+ * 事务边界和“我的信息”自助查询。DAO 只执行 SQL，权限/业务组合在这里完成。</p>
+ *
+ * <p>新增员工时由控制台先做 empNo 即时查重，本类仍保留完整校验和唯一约束兜底，
+ * 防止绕过控制台直接调用 Service 或并发写入。</p>
+ */
 public final class EmployeeService {
     private final JdbcOperations jdbc;
     private final EmployeeDao employees = new EmployeeDao();
@@ -18,6 +27,7 @@ public final class EmployeeService {
 
     public EmployeeService(DatabaseManager database) { jdbc = new JdbcOperations(database); }
 
+    /** 分页查询员工；page/size 做上下界保护，关键字统一去掉首尾空白。 */
     public EmployeePage search(Session session, String keyword, Integer deptId, int page, int size) {
         requireAdmin(session);
         if (deptId != null && deptId < 1) throw new ValidationException("validation.id");
@@ -25,6 +35,7 @@ public final class EmployeeService {
                 keyword == null ? "" : keyword.strip(), deptId, Math.max(1, page), Math.max(1, Math.min(100, size))));
     }
 
+    /** 按员工 ID 查询详情，供修改/删除前读取当前资料。 */
     public Employee find(Session session, int id) {
         requireAdmin(session);
         return jdbc.transaction(connection -> requireEmployee(connection, id, false));
@@ -42,7 +53,7 @@ public final class EmployeeService {
         return jdbc.transaction(connection -> employees.existsByEmpNo(connection, normalized, excludedId));
     }
 
-    /** 自助查询只使用登录会话中的员工绑定，不接收外部员工 ID。 */
+    /** 自助查询只使用登录会话中的员工绑定，不接收外部员工 ID，避免横向越权。 */
     public Employee findOwnProfile(Session session) {
         if (!PermissionGuard.isAllowed(session, Permission.VIEW_OWN_PROFILE)) {
             throw new ValidationException("validation.forbidden");
@@ -57,6 +68,10 @@ public final class EmployeeService {
         });
     }
 
+    /**
+     * 新增员工：验证 → 预检查 → 插入 → 返回数据库生成 ID 对应的完整记录。
+     * 所有写操作在同一事务中，失败自动回滚。
+     */
     public Employee create(Session session, Employee request) {
         requireAdmin(session);
         Employee employee = validate(request);
@@ -67,6 +82,7 @@ public final class EmployeeService {
         });
     }
 
+    /** 修改员工：锁定当前行，验证新资料，检查唯一性后更新，再回读结果。 */
     public Employee update(Session session, int id, Employee request) {
         requireAdmin(session);
         Employee employee = validate(request);
@@ -89,6 +105,7 @@ public final class EmployeeService {
         });
     }
 
+    /** 查询员工，不存在时抛 employee.notFound；id<=0 先按 validation.id 拒绝。 */
     private Employee requireEmployee(Connection connection, int id, boolean lock) throws SQLException {
         if (id < 1) throw new ValidationException("validation.id");
         Employee result = employees.find(connection, id, lock);
@@ -96,11 +113,16 @@ public final class EmployeeService {
         return result;
     }
 
+    /** 检查外键（部门存在）和综合唯一性（工号/邮箱/手机号），修改时排除自身。 */
     private void checkReferences(Connection connection, Employee employee, int excludedId) throws SQLException {
         if (!departments.exists(connection, employee.deptId())) throw new ValidationException("department.notFound");
         if (employees.duplicate(connection, employee, excludedId)) throw new ValidationException("employee.duplicate");
     }
 
+    /**
+     * 统一校验并规范化员工请求；返回的新 Employee 对象 cleansed（ID=0，deptName=null），
+     * 避免把调用方传入的展示字段写进数据库。
+     */
     private Employee validate(Employee request) {
         if (request == null) throw new ValidationException("employee.invalid");
         String empNo = Validator.empNo(request.empNo());
@@ -142,6 +164,7 @@ public final class EmployeeService {
         }
     }
 
+    /** 员工模块所有管理操作都要求 ADMIN；普通员工/空会话统一抛 validation.forbidden。 */
     public static void requireAdmin(Session session) {
         if (session == null || session.role() != Role.ADMIN) throw new ValidationException("validation.forbidden");
     }

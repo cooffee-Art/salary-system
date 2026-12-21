@@ -39,9 +39,11 @@ import static com.salary.console.TestSupport.report;
  */
 public final class SalaryJdbcTestMain {
 
+    /** 测试专用未来月份，避免碰触 2019-2026 的真实演示数据。 */
     private static final String MONTH = "2099-01";
     private static final String OTHER_MONTH = "2099-02";
 
+    /** 主流程：检查测试库 → 准备临时部门/员工 → 逐项断言 DAO 与报表。 */
     public static void main(String[] args) throws Exception {
         DatabaseManager database = new DatabaseManager(DatabaseConfig.load());
         try (Connection connection = database.getConnection()) {
@@ -164,6 +166,7 @@ public final class SalaryJdbcTestMain {
     // 数据构造
     // ------------------------------------------------------------------
 
+    /** 构造薪资测试记录；实发由 SalaryCalculator 在 Service 中计算。 */
     private static SalaryRecord salary(int employeeId, String month, String base, String bonus, String deduction) {
         SalaryRecord record = new SalaryRecord();
         record.setEmployeeId(employeeId);

@@ -9,7 +9,13 @@ import com.salary.console.validation.Validator;
 import java.util.List;
 import java.util.Locale;
 
-/** 员工与部门子菜单；不再创建 Scanner，复用主程序的输入流。 */
+/**
+ * 员工与部门子菜单。
+ *
+ * <p>本类只负责控制台交互和输出排版：所有输入通过共享 InputReader，
+ * 业务/权限/事务交给 EmployeeService / DepartmentService。
+ * 所有 ValidationException 在 {@link #execute(Runnable)} 中统一转换成当前语言提示。</p>
+ */
 public final class EmployeeMenu {
     private final InputReader input;
     private final EmployeeService employees;
@@ -19,6 +25,7 @@ public final class EmployeeMenu {
         this.input = input; this.employees = employees; this.departments = departments;
     }
 
+    /** 管理员员工管理菜单；退出到主菜单由 Menu.select() 返回 null 处理。 */
     public void run(Session session) {
         EmployeeService.requireAdmin(session);
         while (true) {
@@ -65,6 +72,10 @@ public final class EmployeeMenu {
         }
     }
 
+    /**
+     * 新增员工：先读取并即时校验工号，输入 0 返回；再读取剩余字段。
+     * 如果工号在读取阶段被取消，方法直接返回，不调用 Service。
+     */
     private void create(Session session) {
         Employee request = readEmployee(session, 0);
         if (request == null) return;
@@ -72,6 +83,7 @@ public final class EmployeeMenu {
         System.out.println(I18n.get("employee.created", saved.id()));
     }
 
+    /** 修改员工：先显示旧资料，再重新读取完整资料；读取阶段同样支持工号 0 取消。 */
     private void update(Session session) {
         int id = Validator.positiveId(input.readLine("employee.idPrompt"));
         showEmployee(employees.find(session, id));
@@ -82,6 +94,7 @@ public final class EmployeeMenu {
         System.out.println(I18n.get("employee.updated"));
     }
 
+    /** 删除前展示员工资料并二次确认；Service 决定物理删除还是离职保留。 */
     private void delete(Session session) {
         int id = Validator.positiveId(input.readLine("employee.idPrompt"));
         showEmployee(employees.find(session, id));
@@ -90,6 +103,11 @@ public final class EmployeeMenu {
         System.out.println(I18n.get(retired ? "employee.retired" : "employee.deleted"));
     }
 
+    /**
+     * 读取一条员工资料。excludedId 用于更新时排除自己：
+     * - 0 表示新增；
+     * - 当前员工 ID 表示修改。
+     */
     private Employee readEmployee(Session session, int excludedId) {
         String empNo = readEmpNo(session, excludedId);
         if (empNo == null) return null;
@@ -106,7 +124,12 @@ public final class EmployeeMenu {
                 email, phone, department, hireDate, leaveDate, status, null);
     }
 
-    /** 工号输入后立即查重；输入 0 返回上级菜单，避免重复输入陷入死循环。 */
+    /**
+     * 工号输入后立即查重；输入 0 返回上级菜单，避免重复输入陷入死循环。
+     *
+     * <p>校验顺序：0 取消 → Validator.empNo 格式 → existsByEmpNo 唯一性。
+     * 重复时打印本地化提示并继续停留在工号输入，不会进入姓名输入。</p>
+     */
     private String readEmpNo(Session session, int excludedId) {
         while (true) {
             String raw = input.readLine("employee.empNoPrompt");
@@ -130,6 +153,7 @@ public final class EmployeeMenu {
         }
     }
 
+    /** 输出一条员工记录；M/F 和旧数据男/女都兼容，缺省日期显示为短横线。 */
     private void showEmployee(Employee employee) {
         String gender = switch (employee.gender() == null ? "" : employee.gender()) {
             case "M", "男" -> I18n.get("employee.male");
@@ -144,6 +168,7 @@ public final class EmployeeMenu {
                 I18n.get(employee.status() == 1 ? "employee.active" : "employee.inactive"));
     }
 
+    /** 部门管理子菜单：查询/新增/修改/删除，破坏性操作带确认。 */
     private void departmentMenu(Session session) {
         while (true) {
             MenuItem selected = new Menu("menu.department", List.of(
@@ -169,6 +194,7 @@ public final class EmployeeMenu {
         }
     }
 
+    /** 打印部门列表，供员工表单和部门管理复用。 */
     private void showDepartments(Session session) {
         List<Department> result = departments.list(session);
         System.out.println(I18n.get("department.header"));
@@ -176,17 +202,20 @@ public final class EmployeeMenu {
         result.forEach(department -> System.out.printf("%d | %s%n", department.id(), department.deptName()));
     }
 
+    /** 切换语言后当前菜单后续提示立即使用新 Locale。 */
     private void switchLanguage() {
         int choice = input.readInt("employee.languagePrompt", 1, 2);
         I18n.setLocale(choice == 1 ? Locale.ENGLISH : Locale.SIMPLIFIED_CHINESE);
         System.out.println(I18n.get("language.changed"));
     }
 
+    /** 统一捕获 ValidationException 并转成当前语言文案，菜单循环继续。 */
     private void execute(Runnable action) {
         try { action.run(); }
         catch (ValidationException exception) { printValidation(exception); }
     }
 
+    /** 把异常参数里的字段 key 也翻译成当前语言，再格式化整句提示。 */
     private void printValidation(ValidationException exception) {
         Object[] arguments = exception.arguments();
         // 字段名本身也是 key，要随当前语言翻译。

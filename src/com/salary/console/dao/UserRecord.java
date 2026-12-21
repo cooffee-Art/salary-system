@@ -15,6 +15,7 @@ public record UserRecord(
         Integer empId
 ) {
 
+    /** 只有 status=1 的账号允许登录；禁用账号与密码错误一样返回登录失败。 */
     public boolean isEnabled() {
         return status == 1;
     }

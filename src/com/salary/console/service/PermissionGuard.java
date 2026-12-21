@@ -38,6 +38,8 @@ public final class PermissionGuard {
 
     /**
      * 纯判断，便于白盒测试直接验证角色矩阵。
+     *
+     * @return 会话为空时返回 false；否则按角色与权限点判断
      */
     public static boolean isAllowed(Session session, Permission permission) {
         if (session == null) {
@@ -46,6 +48,10 @@ public final class PermissionGuard {
         return isAllowed(session.role(), permission);
     }
 
+    /**
+     * 权限矩阵的唯一实现：管理类权限只允许 ADMIN，本人信息/本人薪资对所有已登录角色开放。
+     * 具体业务仍需结合 Session.empId 判断是否绑定员工。
+     */
     public static boolean isAllowed(Role role, Permission permission) {
         if (role == null) {
             return false;

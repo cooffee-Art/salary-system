@@ -1,4 +1,6 @@
--- Test-only payroll table; integration uses Lucas's final schema.
+-- 测试专用薪资表夹具 / test-only payroll fixture.
+-- 真正的集成测试使用 sql/init.sql 的最终四表结构；本文件仅保留给独立 DAO 单测引用，
+-- 不参与 scripts/test-console.ps1 的数据库初始化，修改前请先确认测试是否仍在使用。
 CREATE TABLE sys_salary (
     id INT AUTO_INCREMENT PRIMARY KEY,
     emp_id INT NOT NULL,

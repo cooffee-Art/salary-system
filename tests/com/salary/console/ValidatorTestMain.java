@@ -7,7 +7,14 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 import static com.salary.console.TestSupport.*;
 
+/**
+ * 纯校验与本地化回归测试（不连接数据库）。
+ *
+ * <p>覆盖 required/email/phone/password/username/date/positiveId 的合法与非法输入，
+ * 并逐 key 检查中英文资源包键集合一致、文案非空、I18n.get 不返回 !key!。</p>
+ */
 public final class ValidatorTestMain {
+    /** 顺序执行各类断言；任何一项失败都会以 AssertionError 终止并返回非零退出码。 */
     public static void main(String[] args) {
         check(Validator.required(" Ming ", "employee.name", 50).equals("Ming"), "trim");
         fails("validation.fieldRequired", () -> Validator.required(" ", "employee.name", 50));
@@ -36,6 +43,7 @@ public final class ValidatorTestMain {
         check(Validator.positiveId("1") == 1, "id");
         for (String id : new String[]{"0", "-1", "abc", "999999999999999999"})
             fails("validation.id", () -> Validator.positiveId(id));
+        // 语言包：中英文 key 必须完全相同，每条文案不能为空白，且可通过 I18n 正常读取。
         ResourceBundle en = ResourceBundle.getBundle("messages", Locale.ENGLISH);
         ResourceBundle zh = ResourceBundle.getBundle("messages", Locale.SIMPLIFIED_CHINESE);
         check(en.keySet().equals(zh.keySet()), "bilingual keys match");

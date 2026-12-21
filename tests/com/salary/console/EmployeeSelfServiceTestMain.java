@@ -15,8 +15,14 @@ import java.sql.PreparedStatement;
 import java.util.*;
 import static com.salary.console.TestSupport.*;
 
-/** 在导入最新 init.sql 的专用测试库运行；只读示例账号，结束时清理自行新增的员工。 */
+/**
+ * 普通员工自助查询集成测试。
+ *
+ * <p>在导入最新 init.sql 的专用测试库运行；只读示例账号，结束时清理自行新增的员工。
+ * 验证真实 JDBC 登录绑定、多账号隔离、未绑定/失效绑定、越权拒绝和控制台只读入口。</p>
+ */
 public final class EmployeeSelfServiceTestMain {
+    /** 先确认测试库名称，再执行账号绑定、隔离和菜单输出断言。 */
     public static void main(String[] args) throws Exception {
         DatabaseManager database = new DatabaseManager(DatabaseConfig.load());
         try (Connection connection = database.getConnection()) {
@@ -100,10 +106,12 @@ public final class EmployeeSelfServiceTestMain {
         report("Employee self-service and boundaries");
     }
 
+    /** 基于已有员工生成修改后的测试对象，保持其它字段不变。 */
     private static Employee with(Employee e, String number, String name, String email, String phone, int department, int status) {
         return new Employee(0, number, name, e.gender(), email, phone, department, e.hireDate(), e.leaveDate(), status, null);
     }
 
+    /** 在隔离的测试员工上验证普通员工菜单输出不泄露管理入口或其它账号资料。 */
     private static void verifyMenus(DatabaseManager database, EmployeeService employees, JdbcAuthService auth,
                                     Session lina, Session zhang) {
         String english = console(database, employees, auth, "1\nemployee\nUser@123\n1\n0\n");
@@ -141,6 +149,7 @@ public final class EmployeeSelfServiceTestMain {
         check(employees.findOwnProfile(lina).id() != employees.findOwnProfile(zhang).id(), "independent sessions remain isolated");
     }
 
+    /** 用指定输入脚本运行 ConsoleApplication 并捕获完整控制台输出。 */
     private static String console(DatabaseManager database, EmployeeService employees, AuthService auth, String script) {
         PrintStream original = System.out;
         Locale originalLocale = I18n.getLocale();

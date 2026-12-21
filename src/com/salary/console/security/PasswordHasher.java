@@ -18,10 +18,15 @@ import java.util.Base64;
  */
 public final class PasswordHasher {
 
+    /** JDK 标准 PKCS#5 PBKDF2-HMAC-SHA256 算法名。 */
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
+    /** 存储串前缀，后接迭代次数、Base64 盐和 Base64 哈希。 */
     private static final String PREFIX = "pbkdf2$sha256$";
+    /** 默认迭代次数，刻意为暴力破解增加计算成本。 */
     private static final int DEFAULT_ITERATIONS = 120_000;
+    /** 随机盐长度（字节）。 */
     private static final int SALT_BYTES = 16;
+    /** 派生密钥长度（bit）。 */
     private static final int HASH_BITS = 256;
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -32,10 +37,12 @@ public final class PasswordHasher {
     /**
      * 生成可入库的密码哈希串。
      */
+    /** 使用默认迭代次数生成随机盐哈希；每次结果不同但 verify 可通过。 */
     public static String hash(String rawPassword) {
         return hash(rawPassword, DEFAULT_ITERATIONS);
     }
 
+    /** 可指定迭代次数的哈希方法，主要供测试验证兼容/性能。 */
     public static String hash(String rawPassword, int iterations) {
         if (rawPassword == null || rawPassword.isEmpty()) {
             throw new IllegalArgumentException("password must not be empty");
@@ -82,6 +89,7 @@ public final class PasswordHasher {
         return MessageDigest.isEqual(expected, actual);
     }
 
+    /** 执行 PBKDF2 并返回原始哈希字节；异常时清空临时密码字符数组。 */
     private static byte[] pbkdf2(String rawPassword, byte[] salt, int iterations) {
         char[] chars = rawPassword.toCharArray();
         PBEKeySpec spec = new PBEKeySpec(chars, salt, iterations, HASH_BITS);

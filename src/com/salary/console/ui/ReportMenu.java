@@ -13,6 +13,9 @@ import java.util.Map;
 
 /**
  * 管理员部门月度报表：输入月份，按部门聚合人数与金额。
+ *
+ * <p>交互流程：读取月份 → SalaryDao 执行 GROUP BY 聚合 → 将 Map 结果转换为
+ * {@link DeptSummary} → ReportFormatter 输出终端表格。只读操作，不修改数据库。</p>
  */
 public final class ReportMenu {
 
@@ -24,6 +27,7 @@ public final class ReportMenu {
         this.salaryDao = salaryDao;
     }
 
+    /** 读取月份并输出报表；数据库异常转成 ValidationException 提示。 */
     public void run() {
         String month = readMonth();
         try {
@@ -38,6 +42,7 @@ public final class ReportMenu {
         }
     }
 
+    /** 把 JDBC 返回的 Map 转换成强类型 DeptSummary，缺失金额按 0 处理。 */
     private DeptSummary toSummary(Map<String, Object> row) {
         String deptName = String.valueOf(row.get("dept_name"));
         int headcount = row.get("emp_count") instanceof Number number ? number.intValue() : 0;
@@ -51,6 +56,7 @@ public final class ReportMenu {
         );
     }
 
+    /** MySQL 聚合列可能是 BigDecimal/Long/其它 Number，统一转 BigDecimal。 */
     private BigDecimal money(Object value) {
         if (value == null) {
             return BigDecimal.ZERO;
@@ -61,6 +67,7 @@ public final class ReportMenu {
         return new BigDecimal(value.toString());
     }
 
+    /** 循环读取 yyyy-MM 格式的报表月份。 */
     private String readMonth() {
         while (true) {
             String month = input.readLine("salary.report.monthPrompt");
@@ -71,6 +78,7 @@ public final class ReportMenu {
         }
     }
 
+    /** 统一打印业务异常；与其它菜单保持相同的本地化格式。 */
     private void printValidation(ValidationException exception) {
         Object[] arguments = exception.arguments();
         for (int index = 0; index < arguments.length; index++) {

@@ -11,7 +11,8 @@ import java.util.Locale;
  * 部门月度报表格式化工具。
  *
  * <p>接收一组部门汇总数据，输出带边框、表头、合计行的文本表格。
- * 金额带千分位并保留两位小数；中文按显示宽度对齐；文案走 I18n。</p>
+ * 金额带千分位并保留两位小数；中文按显示宽度对齐；文案走 I18n。
+ * 纯展示工具，数据库 GROUP BY 查询由 SalaryDao 完成。</p>
  */
 public final class ReportFormatter {
 
@@ -70,10 +71,12 @@ public final class ReportFormatter {
     // 行拼装
     // ------------------------------------------------------------------
 
+    /** 生成居中的报表标题行。 */
     private static String titleRow(String title) {
         return String.format("| %s |", TextAlign.center(title, innerWidth()));
     }
 
+    /** 生成表头行，各列按 WIDTHS 居中。 */
     private static String headerRow(String[] headers) {
         StringBuilder row = new StringBuilder("| ");
         for (int i = 0; i < headers.length; i++) {
@@ -85,6 +88,7 @@ public final class ReportFormatter {
         return row.append(" |").toString();
     }
 
+    /** 生成一个部门的汇总数据行。 */
     private static String dataRow(DeptSummary row) {
         return String.format(
                 "| %s | %s | %s | %s | %s | %s |",
@@ -96,6 +100,7 @@ public final class ReportFormatter {
                 TextAlign.padLeft(money(row.getTotalActual()), AMOUNT_WIDTH));
     }
 
+    /** 汇总所有部门人数与金额，生成末尾 Total 行。 */
     private static String totalRow(List<DeptSummary> data) {
         int headcount = data.stream().mapToInt(DeptSummary::getHeadcount).sum();
         BigDecimal base = sum(data, DeptSummary::getTotalBase);
@@ -113,10 +118,12 @@ public final class ReportFormatter {
                 TextAlign.padLeft(money(actual), AMOUNT_WIDTH));
     }
 
+    /** 无部门数据时的居中空提示行。 */
     private static String emptyRow() {
         return String.format("| %s |", TextAlign.center(I18n.get("salary.report.empty"), innerWidth()));
     }
 
+    /** 生成 +---+ 边框；每列宽度额外加两个空格作为内边距。 */
     private static String border() {
         StringBuilder border = new StringBuilder("+");
         for (int width : WIDTHS) {
@@ -125,6 +132,7 @@ public final class ReportFormatter {
         return border.toString();
     }
 
+    /** 计算表格内容总显示宽度（用于标题/空行居中）。 */
     private static int innerWidth() {
         int width = 0;
         for (int columnWidth : WIDTHS) {
@@ -137,6 +145,7 @@ public final class ReportFormatter {
     // 金额与汇总
     // ------------------------------------------------------------------
 
+    /** 按传入 getter 对某金额列求和；null 值跳过。 */
     private static BigDecimal sum(
             List<DeptSummary> data,
             java.util.function.Function<DeptSummary, BigDecimal> getter) {
@@ -150,6 +159,7 @@ public final class ReportFormatter {
         return total;
     }
 
+    /** 千分位 + 两位小数金额格式；null 按 0.00 显示。 */
     private static String money(BigDecimal value) {
         BigDecimal amount = value == null ? BigDecimal.ZERO : value;
         return String.format(Locale.US, "%,.2f", amount.setScale(2, RoundingMode.HALF_UP));

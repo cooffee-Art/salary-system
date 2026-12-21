@@ -12,7 +12,9 @@ import java.util.Optional;
 
 /**
  * sys_user 表的 JDBC 访问。
- * 全部使用 PreparedStatement，用户名作为参数传入，避免 SQL 注入。
+ *
+ * <p>全部使用 PreparedStatement，用户名作为参数传入，避免 SQL 注入。
+ * 登录密码只以哈希形式读取，不在 DAO 中比较或输出明文。</p>
  */
 public final class UserDao {
 
@@ -28,6 +30,7 @@ public final class UserDao {
         this.database = database;
     }
 
+    /** 按登录名查询用户；不存在时返回 Optional.empty()，由认证服务统一给失败提示。 */
     public Optional<UserRecord> findByUsername(String username) throws SQLException {
         try (Connection connection = database.getConnection();
              PreparedStatement statement = connection.prepareStatement(SELECT_BY_USERNAME)) {
@@ -42,6 +45,7 @@ public final class UserDao {
         }
     }
 
+    /** 把 ResultSet 当前行映射为 UserRecord；emp_id 为 NULL 时显式转为 null。 */
     private UserRecord mapRow(ResultSet resultSet) throws SQLException {
         int empId = resultSet.getInt("emp_id");
         Integer nullableEmpId = resultSet.wasNull() ? null : empId;
@@ -55,6 +59,7 @@ public final class UserDao {
         );
     }
 
+    /** 测试/诊断使用：统计某个用户名行数，验证唯一键是否生效。 */
     public int countByUsername(String username) throws SQLException {
         String sql = "SELECT COUNT(*) FROM sys_user WHERE username = ?";
         try (Connection connection = database.getConnection();
@@ -66,6 +71,7 @@ public final class UserDao {
         }
     }
 
+    /** 预留的管理员建号方法；密码必须传入已哈希的值，禁止传明文。 */
     public void insert(String username, String passwordHash, Role role, Integer empId) throws SQLException {
         String sql = "INSERT INTO sys_user (username, password_hash, role, status, emp_id) VALUES (?, ?, ?, 1, ?)";
         try (Connection connection = database.getConnection();

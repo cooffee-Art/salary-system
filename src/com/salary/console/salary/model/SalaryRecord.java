@@ -39,6 +39,7 @@ public class SalaryRecord {
     /** 薪资月份，格式 yyyy-MM（sys_salary.salary_month） */
     private String salaryMonth;
 
+    /** 创建空记录；由 Service/菜单逐项 set，新增前 id=0、actualSalary=null。 */
     public SalaryRecord() {
     }
 

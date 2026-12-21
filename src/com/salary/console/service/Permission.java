@@ -16,10 +16,12 @@ public enum Permission {
 
     private final String labelKey;
 
+    /** 权限点在语言包中的显示名称，用于“无权访问”提示。 */
     Permission(String labelKey) {
         this.labelKey = labelKey;
     }
 
+    /** 返回权限标签的 i18n key。 */
     public String labelKey() {
         return labelKey;
     }

@@ -18,6 +18,7 @@ import java.math.BigDecimal;
  */
 public class SalaryTestMain {
 
+    /** 依次运行三个纯计算场景；不连接数据库，适合快速演示公式。 */
     public static void main(String[] args) {
         SalaryCalculator calculator = new SalaryCalculator();
 

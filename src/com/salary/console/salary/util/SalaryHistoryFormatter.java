@@ -13,6 +13,8 @@ import java.util.Locale;
  *
  * <p>按月份升序输出文本表格：月份、基本工资、奖金、扣款、实发工资，末尾附合计行；
  * 金额带千分位并保留两位小数，中文按显示宽度对齐，文案走 I18n。</p>
+ *
+ * <p>纯展示工具，不访问数据库；输入 List 的顺序由 DAO 的 ORDER BY salary_month 保证。</p>
  */
 public final class SalaryHistoryFormatter {
 
@@ -24,6 +26,7 @@ public final class SalaryHistoryFormatter {
     private SalaryHistoryFormatter() {
     }
 
+    /** 生成完整历史表格；records 为 null 时按空列表处理。 */
     public static String format(List<SalaryRecord> records) {
         List<SalaryRecord> data = records == null ? List.of() : records;
 
@@ -56,10 +59,12 @@ public final class SalaryHistoryFormatter {
         return builder.toString();
     }
 
+    /** 生成居中标题行。 */
     private static String titleRow(String title) {
         return String.format("| %s |", TextAlign.center(title, innerWidth()));
     }
 
+    /** 生成一行表头，各列表头居中并按 WIDTHS 对齐。 */
     private static String headerRow(String[] headers) {
         StringBuilder row = new StringBuilder("| ");
         for (int i = 0; i < headers.length; i++) {
@@ -71,6 +76,7 @@ public final class SalaryHistoryFormatter {
         return row.append(" |").toString();
     }
 
+    /** 生成一条月度数据行；四列金额右对齐。 */
     private static String dataRow(SalaryRecord row) {
         return String.format(
                 "| %s | %s | %s | %s | %s |",
@@ -81,6 +87,7 @@ public final class SalaryHistoryFormatter {
                 TextAlign.padLeft(money(row.getActualSalary()), AMOUNT_WIDTH));
     }
 
+    /** 对基本工资、奖金、扣款、实发四列求和并生成合计行。 */
     private static String totalRow(List<SalaryRecord> data) {
         BigDecimal base = sum(data, SalaryRecord::getBaseSalary);
         BigDecimal bonus = sum(data, SalaryRecord::getBonus);
@@ -95,10 +102,12 @@ public final class SalaryHistoryFormatter {
                 TextAlign.padLeft(money(actual), AMOUNT_WIDTH));
     }
 
+    /** 无历史记录时输出居中的空提示行。 */
     private static String emptyRow() {
         return String.format("| %s |", TextAlign.center(I18n.get("salary.report.empty"), innerWidth()));
     }
 
+    /** 根据各列宽度生成 +---+ 形式的分隔边框。 */
     private static String border() {
         StringBuilder border = new StringBuilder("+");
         for (int width : WIDTHS) {
@@ -107,6 +116,7 @@ public final class SalaryHistoryFormatter {
         return border.toString();
     }
 
+    /** 计算表格内部总显示宽度（含列间分隔占用的显示宽度）。 */
     private static int innerWidth() {
         int width = 0;
         for (int columnWidth : WIDTHS) {
@@ -115,6 +125,7 @@ public final class SalaryHistoryFormatter {
         return width + 3 * (WIDTHS.length - 1);
     }
 
+    /** 用方法引用对指定金额列求和；null 金额按 0 累加。 */
     private static BigDecimal sum(List<SalaryRecord> data,
                                  java.util.function.Function<SalaryRecord, BigDecimal> getter) {
         BigDecimal total = BigDecimal.ZERO;
@@ -127,6 +138,7 @@ public final class SalaryHistoryFormatter {
         return total;
     }
 
+    /** 千分位 + 两位小数格式；null 金额按 0.00 显示。 */
     private static String money(BigDecimal value) {
         BigDecimal amount = value == null ? BigDecimal.ZERO : value;
         return String.format(Locale.US, "%,.2f", amount.setScale(2, RoundingMode.HALF_UP));

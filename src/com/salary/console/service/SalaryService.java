@@ -26,13 +26,16 @@ import java.util.regex.Pattern;
  */
 public final class SalaryService {
 
+    /** salary_month 的格式：yyyy-MM，月份只允许 01-12。 */
     private static final Pattern MONTH_PATTERN = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
 
+    /** 每个业务方法独立开事务，避免把 Connection 暴露给 UI 层。 */
     private final JdbcOperations jdbc;
     private final SalaryDao salaries = new SalaryDao();
     private final EmployeeDao employees = new EmployeeDao();
     private final SalaryCalculator calculator = new SalaryCalculator();
 
+    /** 注入数据库连接管理器；无数据库时 Main 不会创建本服务。 */
     public SalaryService(DatabaseManager database) {
         jdbc = new JdbcOperations(database);
     }
@@ -95,6 +98,7 @@ public final class SalaryService {
     }
 
     /** 管理员：修改某员工某月薪资，重新计算实发。 */
+    /** 管理员修改：必须已有目标月份记录，重新计算实发后更新。 */
     public SalaryRecord update(Session session, int empId, String month,
                                BigDecimal base, BigDecimal bonus, BigDecimal deduction) {
         EmployeeService.requireAdmin(session);
@@ -111,6 +115,7 @@ public final class SalaryService {
     }
 
     /** 管理员：删除某员工某月薪资。 */
+    /** 管理员删除：先确认员工和月份记录存在，再物理删除；失败回滚。 */
     public void delete(Session session, int empId, String month) {
         EmployeeService.requireAdmin(session);
         validateMonth(month);
@@ -123,6 +128,10 @@ public final class SalaryService {
         });
     }
 
+    /**
+     * 将 UI 输入转换为 SalaryRecord 并交给 SalaryCalculator 重算。
+     * 实发工资永远由后端根据基本工资、奖金、扣款计算，不信任调用方传入的值。
+     */
     private SalaryRecord buildRecord(int empId, String month, BigDecimal base,
                                      BigDecimal bonus, BigDecimal deduction) {
         SalaryRecord record = new SalaryRecord();
@@ -139,12 +148,14 @@ public final class SalaryService {
         return record;
     }
 
+    /** 校验员工 ID 存在；薪资表有 fk_salary_emp，预检查让错误提示更明确。 */
     private void requireEmployee(Connection connection, int empId) throws SQLException {
         if (empId < 1) throw new ValidationException("validation.id");
         Employee employee = employees.find(connection, empId, false);
         if (employee == null) throw new ValidationException("salary.employeeNotFound");
     }
 
+    /** 普通员工自助查询必须同时满足角色允许和 Session 已绑定有效 empId。 */
     private void requireOwnSalary(Session session) {
         if (!PermissionGuard.isAllowed(session, Permission.VIEW_OWN_SALARY)) {
             throw new ValidationException("validation.forbidden");
@@ -154,6 +165,7 @@ public final class SalaryService {
         }
     }
 
+    /** 校验 yyyy-MM；空值或非法月份抛 salary.invalidMonth。 */
     private void validateMonth(String month) {
         if (month == null || !MONTH_PATTERN.matcher(month).matches()) {
             throw new ValidationException("salary.invalidMonth");

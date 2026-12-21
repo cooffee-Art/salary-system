@@ -33,6 +33,7 @@ public final class SalarySelfServiceTestMain {
 
     private static final String MONTH = "2024-09";
 
+    /** 验证真实账号绑定、只读隔离和 SalaryService 的自助方法签名。 */
     public static void main(String[] args) throws Exception {
         DatabaseManager database = new DatabaseManager(DatabaseConfig.load());
         try (Connection connection = database.getConnection()) {

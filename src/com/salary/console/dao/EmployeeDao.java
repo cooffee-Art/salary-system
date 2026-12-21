@@ -8,11 +8,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 所有用户输入都通过 PreparedStatement 绑定；连接及事务归 Service 管理。 */
+/**
+ * sys_employee 表的 JDBC 访问层。
+ *
+ * <p>所有用户输入都通过 PreparedStatement 绑定；连接及事务归 Service 管理。
+ * 本类负责结果映射、分页查询和唯一约束异常翻译，不负责权限判断。</p>
+ */
 public final class EmployeeDao {
     private static final String SELECT = "SELECT e.*, d.dept_name FROM sys_employee e "
             + "LEFT JOIN sys_department d ON e.dept_id=d.id ";
 
+    /** 按 ID 查询单条员工；lock=true 时使用 SELECT ... FOR UPDATE 做行锁。 */
     public Employee find(Connection connection, int id, boolean lock) throws SQLException {
         // 行锁直接作用于员工表，避免同时锁定连表中的部门记录。
         String sql = lock ? "SELECT e.*, NULL AS dept_name FROM sys_employee e WHERE e.id=? FOR UPDATE"
@@ -23,6 +29,7 @@ public final class EmployeeDao {
         }
     }
 
+    /** 按姓名/工号/部门关键字和部门 ID 分页查询；先查总数，再查当前页。 */
     public EmployeePage search(Connection connection, String keyword, Integer deptId,
                                int page, int size) throws SQLException {
         String where = "WHERE (?='' OR e.name LIKE ? OR e.emp_no LIKE ? OR d.dept_name LIKE ?)"
@@ -43,6 +50,7 @@ public final class EmployeeDao {
         return new EmployeePage(employees, total, page, size);
     }
 
+    /** 为分页查询绑定 6 个位置参数，避免重复写参数绑定代码。 */
     private void bindSearch(PreparedStatement statement, String keyword, Integer deptId) throws SQLException {
         statement.setString(1, keyword);
         for (int index = 2; index <= 4; index++) statement.setString(index, "%" + keyword + "%");
@@ -50,6 +58,7 @@ public final class EmployeeDao {
         statement.setObject(6, deptId, Types.INTEGER);
     }
 
+    /** 综合检查 emp_no、email、phone 是否与其它员工重复；修改时排除 excludedId。 */
     public boolean duplicate(Connection connection, Employee employee, int excludedId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("SELECT COUNT(*) FROM sys_employee "
                 + "WHERE id<>? AND (emp_no=? OR email=? OR phone=?)")) {
@@ -62,6 +71,7 @@ public final class EmployeeDao {
     }
 
     /** 新增/修改前快速检查工号是否已存在；excludedId=当前员工用于修改时排除自己。 */
+    /** 新增/修改前快速检查工号是否已存在；excludedId 用于修改时排除当前员工。 */
     public boolean existsByEmpNo(Connection connection, String empNo, int excludedId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT COUNT(1) FROM sys_employee WHERE emp_no=? AND id<>?")) {
@@ -74,10 +84,17 @@ public final class EmployeeDao {
         }
     }
 
+    /** 新增场景的简化查重，等价于 excludedId=0。 */
     public boolean existsByEmpNo(Connection connection, String empNo) throws SQLException {
         return existsByEmpNo(connection, empNo, 0);
     }
 
+    /**
+     * 插入员工并返回自增 ID。
+     *
+     * <p>MySQL 1062 如果是 uk_emp_no 冲突，转换为 employee.empNo.duplicate；
+     * 其它唯一键冲突保留为 SQLException，交给 JdbcOperations 统一映射。</p>
+     */
     public int insert(Connection connection, Employee employee) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("INSERT INTO sys_employee "
                 + "(emp_no,name,gender,email,phone,dept_id,hire_date,leave_date,status) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -103,6 +120,7 @@ public final class EmployeeDao {
         }
     }
 
+    /** 按 ID 更新员工全部可编辑字段；返回 void，调用方通过事务最终查询确认结果。 */
     public void update(Connection connection, int id, Employee employee) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("UPDATE sys_employee SET "
                 + "emp_no=?,name=?,gender=?,email=?,phone=?,dept_id=?,hire_date=?,leave_date=?,status=? WHERE id=?")) {
@@ -112,6 +130,7 @@ public final class EmployeeDao {
         }
     }
 
+    /** 将 Employee 字段按 INSERT/UPDATE 的占位顺序绑定到 PreparedStatement。 */
     private void bindEmployee(PreparedStatement statement, Employee employee) throws SQLException {
         statement.setString(1, employee.empNo()); statement.setString(2, employee.name());
         statement.setString(3, employee.gender()); statement.setString(4, employee.email());
@@ -133,6 +152,7 @@ public final class EmployeeDao {
         }
     }
 
+    /** 删除或转为离职；retire=true 只更新 status=0，false 才执行物理删除。 */
     public void deleteOrRetire(Connection connection, int id, boolean retire) throws SQLException {
         String sql = retire ? "UPDATE sys_employee SET status=0 WHERE id=?" : "DELETE FROM sys_employee WHERE id=?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -140,6 +160,7 @@ public final class EmployeeDao {
         }
     }
 
+    /** 通用结果集映射：把数据库列转换成不可变 Employee record。 */
     private Employee map(ResultSet result) throws SQLException {
         Date hireDate = result.getDate("hire_date");
         Date leaveDate = result.getDate("leave_date");

@@ -11,12 +11,19 @@ import java.sql.*;
 import java.time.LocalDate;
 import static com.salary.console.TestSupport.*;
 
-/** 无测试框架；只能对名称以 salary_console_test_ 开头的专用库运行。 */
+/**
+ * 员工/部门 JDBC 集成测试（无测试框架，main 直接跑）。
+ *
+ * <p>只能在名称以 {@code salary_console_test_} 开头的专用库运行；
+ * 会清空业务表并写入测试员工，结束后清理。覆盖 CRUD、分页/搜索、唯一约束、
+ * 部门外键、权限拒绝和删除/离职分支。</p>
+ */
 public final class EmployeeJdbcTestMain {
     private static final Session ADMIN = new Session("admin", Role.ADMIN, null);
     private static final Session USER = new Session("employee", Role.EMPLOYEE, 2);
     private static int sequence;
 
+    /** 生成一条测试员工；seq 保证工号/邮箱/手机号在测试进程内唯一。 */
     private static Employee employee(int department) {
         int number = ++sequence;
         return new Employee(0, String.format("E%03d", 100 + number), "Tester", "M",
@@ -24,10 +31,12 @@ public final class EmployeeJdbcTestMain {
                 String.format("138%08d", number), department, LocalDate.of(2024, 1, 1), null, 1, null);
     }
 
+    /** 保持其它字段不变，只替换需要测试的唯一字段和部门。 */
     private static Employee change(Employee e, String empNo, String email, String phone, int department) {
         return new Employee(0, empNo, e.name(), e.gender(), email, phone, department, e.hireDate(), e.leaveDate(), e.status(), null);
     }
 
+    /** 主测试流程：先确认测试库名称，再清空业务数据并逐节执行断言。 */
     public static void main(String[] args) throws Exception {
         DatabaseManager database = new DatabaseManager(DatabaseConfig.load());
         try (Connection connection = database.getConnection()) {
